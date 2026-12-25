@@ -1,0 +1,56 @@
+# Rallye
+
+Créer et jouer des rallyes photo, des chasses au trésor et des parcours d'énigmes. Les joueurs scannent un QR et jouent dans leur navigateur, sans rien installer et sans compte.
+
+| Page | Pour qui |
+| --- | --- |
+| `index.html` | Les joueurs. Tout se charge au départ, puis le réseau ne sert plus. |
+| `atelier.html` | Le créateur : l'éditeur, sur téléphone (terrain) comme sur ordinateur. |
+| `direct.html` | L'organisateur, le jour J : équipes, photos, commandes, vote, podium. |
+| `catalogue.html` | Tout le monde : les rallyes publics, sur une carte. |
+| `imprimer.html` | Affiche, planche de QR, fiche organisateur, version papier. |
+
+La mise en service est décrite pas à pas dans [MISE-EN-ROUTE.md](MISE-EN-ROUTE.md).
+
+## Travailler sur le code
+
+Modules JavaScript, sans framework ni compilation. Node 18 ou plus récent, aucune dépendance à installer.
+
+```sh
+npm start          # http://localhost:8080
+npm test
+npm run preparer   # avant chaque mise en ligne
+```
+
+`npm run preparer` refait `sw.js` : la liste des fichiers gardés hors ligne et le numéro de version. Sans lui, les appareils qui connaissent déjà l'appli garderaient l'ancienne version. Seul `config.js` peut se modifier directement sur GitHub.
+
+| Dossier | Contenu |
+| --- | --- |
+| `src/noyau` | Format d'un parcours, chiffrement, stockage, position, sons, QR, images, langue |
+| `src/epreuves` | Une épreuve par fichier : `jouer`, `regler`, `verifier`, `solution` |
+| `src/quetes` | Les quêtes annexes, sur le même modèle |
+| `src/jeu` | La page des joueurs. `partie.js` contient toutes les règles, sans affichage |
+| `src/atelier` | L'éditeur |
+| `src/services` | GitHub, Google Drive, synchronisation, direct, recherche de lieux |
+| `src/direct`, `src/pages` | Tableau de bord, catalogue, impression |
+| `donnees` | Banque d'énigmes et thèmes |
+| `demo` | Le rallye de démonstration |
+| `outils` | Serveur local, préparation, script Google pour les photos |
+
+Ajouter une épreuve : un fichier dans `src/epreuves`, une ligne dans `src/epreuves/catalogue.js`. Un texte vu par les joueurs passe par `t('…')` et demande sa version anglaise dans `src/noyau/langue-en.js` ; un test le vérifie.
+
+## Où vont les données
+
+- **Un parcours publié** est un seul fichier chiffré (AES-GCM). La clé est dans le lien, après le `#`, une partie que le navigateur n'envoie pas au serveur. Un joueur qui a le lien et sait programmer peut toutefois retrouver les réponses.
+- **La position** des joueurs ne quitte pas leur téléphone.
+- **Les photos** restent dans le téléphone en classe et dans les rallyes publics. Pour une fête, elles vont à l'organisateur, chiffrées.
+- **Le direct** passe par [ntfy.sh](https://ntfy.sh), qui ne voit que des messages chiffrés.
+- **Le jeton GitHub** du créateur reste dans ses appareils.
+
+## Services et licences
+
+Fond de carte [OpenFreeMap](https://openfreemap.org), données © contributeurs OpenStreetMap ; recherche de lieux [Photon](https://photon.komoot.io) ; lieux connus et textes Wikipédia (CC BY-SA) ; traduction [MyMemory](https://mymemory.translated.net).
+
+[MapLibre GL JS](https://maplibre.org) (BSD), [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), icônes [Lucide](https://lucide.dev) (ISC), polices Barlow (OFL). Les licences accompagnent les fichiers dans `lib` et `polices`.
+
+© Rémy DEVODDERE
