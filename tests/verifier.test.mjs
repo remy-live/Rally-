@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nouveauParcours, nouvelleEtape } from '../src/noyau/format.js';
-import { verifierParcours, mesures } from '../src/atelier/verifier.js';
+import { verifierParcours, mesures, objetsTropTard } from '../src/atelier/verifier.js';
 
 const avec = (P, champs) => { const e = nouvelleEtape(P, champs); P.etapes.push(e); return e; };
 const textes = async (P, niveau) => (await verifierParcours(P)).filter((x) => !niveau || x.niveau === niveau).map((x) => x.texte);
@@ -31,6 +31,30 @@ test('les pièges sont signalés', async () => {
   a.scenario = { suiteReussie: 'disparue' };
   const r = (await textes(P)).join('\n');
   for (const x of [/n’est pas placée sur la carte, et rien/, /pas de solution/, /aucune bonne réponse/, /60 m près/, /11 m l’une de l’autre/, /est secrète, mais/, /demande « Clé »/, /étape supprimée/, /photos des élèves/, /sécurité/]) assert.match(r, x);
+});
+test('un objet demandé avant d’être trouvé est signalé', async () => {
+  const P = nouveauParcours('fete'), cle = { emoji: '🗝️', nom: 'Clé' }, etape = (nom, objetRequis, objet) => { const e = avec(P, { nom, question: 'Q ?' }); if (objetRequis) e.scenario = { objetRequis }; if (objet) e.recompense.objet = objet; return e; };
+  const [a, b, c] = [etape('A'), etape('B', 'clé'), etape('C')], qui = () => objetsTropTard(P).map((x) => x.e.nom + (x.jamais ? '!' : ''));
+  a.recompense.objet = cle;
+  assert.deepEqual(qui(), [], 'donné avant');
+  Object.assign(P.options, { ordre: 'rotation', nbEquipes: 3 });
+  assert.deepEqual(qui(), ['B'], 'la deuxième équipe commence par B');
+  P.options.ordre = 'libre';
+  assert.deepEqual(qui(), [], 'on peut aller chercher la clé');
+  P.options.ordre = 'impose';
+  a.recompense.objet = null;
+  c.recompense.objet = cle;
+  assert.deepEqual(qui(), ['B'], 'donné après');
+  assert.match((await textes(P, 'bloque')).join(), /B » demande « clé », mais l’étape qui le donne vient après/);
+  c.secrete = true;
+  a.scenario = { suiteReussie: c.id };
+  assert.deepEqual(qui(), [], 'une étape secrète peut le donner avant');
+  c.secrete = false;
+  a.scenario = null;
+  c.scenario = { objetRequis: 'Lampe' };
+  b.recompense.objet = { emoji: '🔦', nom: 'Lampe' };
+  P.options.ordre = 'libre';
+  assert.deepEqual(qui(), ['B!', 'C!'], 'la clé attend la lampe, qui attend la clé');
 });
 test('la version anglaise est relue aussi', async () => {
   const { nouveauParcours, nouvelleEtape } = await import('../src/noyau/format.js'), { verifierParcours } = await import('../src/atelier/verifier.js');

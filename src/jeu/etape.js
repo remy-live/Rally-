@@ -109,7 +109,7 @@ function aller(jeu, zone, e, s) {
     const f = h('form', { class: 'form-mot', onsubmit: (x) => { x.preventDefault(); if (!champ.value.trim()) return; if (cleMot(champ.value) === cleMot(e.mot)) return debloquer('mot'); etat.textContent = t('Ce n’est pas le bon mot.'); jingle('faux'); champ.select(); } }, champ, h('button', { type: 'submit', class: 'btn' }, t('Valider')));
     actions.append(d.mot && !d.qr && !ici ? f : h('details', { class: 'repli' }, h('summary', d.qr ? t('Taper le mot écrit sous le QR') : t('Taper le mot trouvé sur place')), f));
   }
-  const secours = h('button', { type: 'button', class: 'lien', hidden: s.rates < 2, onclick: () => jeu.codeSecours(e) }, t('Ça ne marche pas ? Utiliser le code de secours'));
+  const secours = h('button', { type: 'button', class: 'lien', hidden: s.rates < 2 && !(manque && P.options.ordre !== 'libre'), onclick: () => jeu.codeSecours(e) }, t('Ça ne marche pas ? Utiliser le code de secours'));
   zone.append(etat, actions, secours);
   if (jeu.codeRecu === e.code) queueMicrotask(() => { jeu.codeRecu = null; debloquer('qr'); });
   if (P.options.ordre === 'libre' && !manque) zone.append(retourChoix(jeu));

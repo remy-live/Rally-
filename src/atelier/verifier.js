@@ -3,7 +3,7 @@ import { distance } from '../noyau/position.js';
 import { mediasUtiles, SECURITE } from '../noyau/format.js';
 import { chargerEpreuve, EPREUVES } from '../epreuves/catalogue.js';
 import { chargerQuete, QUETES } from '../quetes/catalogue.js';
-import { besoinArriver, estChercheur, etapesPrincipales } from '../jeu/partie.js';
+import { besoinArriver, estChercheur, etapesPrincipales, ordreDe } from '../jeu/partie.js';
 import { lienSur } from '../noyau/dom.js';
 import { textes, traduire } from '../noyau/langue.js';
 
@@ -13,6 +13,22 @@ export function mesures(P) {
   const pts = etapesPrincipales(P).map((e) => e.position).filter(Boolean);
   const d = pts.reduce((s, p, i) => (i ? s + distance(pts[i - 1], p) : 0), 0) * 1.25;
   return { distance: d, minutes: Math.round(d / 67 + etapesPrincipales(P).length * 4 + (P.fin.enigme ? 4 : 0)), poids: mediasUtiles(P).reduce((s, id) => s + (P.medias[id]?.taille || 0), 0) };
+}
+
+/* Un objet demandé avant d'avoir pu être trouvé arrêterait l'équipe pour de bon. Rend les étapes concernées : { e, objet, jamais }. */
+export function objetsTropTard(P) {
+  const net = (x) => String(x || '').trim().toLowerCase(), demande = (e) => net(e.scenario?.objetRequis), donne = (e) => net(e.recompense?.objet?.nom);
+  const donnent = (e) => P.etapes.filter((x) => x !== e && donne(x) === demande(e)), O = P.options;
+  // On joue tout ce qui peut l'être ; ce qui reste attend un objet que personne n'aura jamais
+  const acquis = new Set();
+  let reste = P.etapes, avant;
+  do {
+    avant = reste.length;
+    reste = reste.filter((e) => { if (demande(e) && !acquis.has(demande(e))) return true; acquis.add(donne(e)); return false; });
+  } while (reste.length < avant);
+  const jamais = new Set(reste), ordres = O.ordre === 'libre' ? [] : O.ordre === 'rotation' ? Array.from({ length: O.nbEquipes }, (_, i) => ordreDe(P, i + 1, O.nbEquipes)) : [ordreDe(P)];
+  const tropTard = (e) => ordres.some((ordre) => donnent(e).every((x) => !x.secrete && ordre.indexOf(x.id) > ordre.indexOf(e.id)));
+  return P.etapes.filter((e) => demande(e) && P.etapes.some((x) => donne(x) === demande(e)) && (jamais.has(e) || (!e.secrete && tropTard(e)))).map((e) => ({ e, objet: e.scenario.objetRequis.trim(), jamais: jamais.has(e) }));
 }
 
 export async function verifierParcours(P) {
@@ -51,6 +67,9 @@ export async function verifierParcours(P) {
     }
     if (e.secrete && !cibles.has(e.id)) dire('bloque', `${n} est secrète, mais aucune réponse n’y mène.`, ou);
   }
+  // Un scénario à embranchements peut changer l'ordre : on prévient sans bloquer
+  for (const x of objetsTropTard(P)) dire(x.jamais || !cibles.size ? 'bloque' : 'attention', `${nomEtape(P, x.e)} demande « ${x.objet} »${x.jamais ? ', un objet qu’aucune équipe ne pourra avoir à ce moment-là' : O.ordre === 'rotation' ? ' : avec les départs décalés, des équipes y arriveront sans l’avoir' : ', mais l’étape qui le donne vient après'}.`, { etape: x.e.id });
+
   /* Deux étapes trop proches pour le GPS */
   const gps = P.etapes.filter((e) => e.position && e.deblocage.position && !estChercheur(e));
   gps.forEach((a, i) => gps.slice(i + 1).forEach((b) => { const d = distance(a.position, b.position); if (d < 30) dire('attention', `${nomEtape(P, a)} et ${nomEtape(P, b)} sont à ${Math.round(d)} m l’une de l’autre : le GPS ne les distinguera pas. Mettez un QR.`, { etape: b.id }); }));
