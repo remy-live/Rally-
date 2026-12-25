@@ -1,5 +1,5 @@
 /* Fichier fabriqué par « npm run preparer » : ne pas modifier à la main. */
-const VERSION = '717e4a4a8d', CACHE = 'rallye-' + VERSION;
+const VERSION = 'b1f1529bfe', CACHE = 'rallye-' + VERSION;
 /* Le jeu entier, gardé dès la première visite */
 const JEU = [
   "index.html",

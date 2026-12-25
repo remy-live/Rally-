@@ -158,6 +158,7 @@ function preparer({ P, medias, source }) {
     fermer() { jeu.garder.vite(); seTaire(); jeu.lampe?.(); clearInterval(jeu.horloge); if (mene()) local.ecrire(`onglet.${cleLocale}`, null); },
   };
   jeu.garder = differer(() => jeu?.sauver(), 150);
+  if (!document.hidden) mener();
   if ((essai && !source.v) || source.demo) jeu.simu = import('./simulateur.js').then((m) => { m.lancerSimulation(jeu); jeu.photoSimulee = m.photoSansCamera; return m; });
   appliquerTheme(P.theme);
   document.title = P.titre || config.nom;
@@ -177,6 +178,7 @@ function depart() {
 }
 function lancer(choix) {
   debloquer();
+  mener();
   jeu.partie = M.nouvellePartie(jeu.P, choix);
   jeu.partie.membres = choix.membres;
   const premiere = jeu.essai && frag.etape && M.etapeDe(jeu.P, frag.etape) ? frag.etape : null;
@@ -193,6 +195,7 @@ function lancer(choix) {
    et reprennent la partie où elle en est quand on revient sur eux. */
 const ONGLET = identifiant(6);
 const mene = () => [null, ONGLET].includes(local.lire(`onglet.${jeu.cle}`));
+const mener = () => local.ecrire(`onglet.${jeu.cle}`, ONGLET);
 const seTaire = () => { jeu.direct?.fermer(); jeu.direct = null; ambiance(null, []); arreterTous(); taire(); };
 function reprendre() {
   if (!jeu || document.hidden) return;
@@ -200,7 +203,7 @@ function reprendre() {
   // La partie a commencé dans un autre onglet pendant que celui-ci montrait l'écran de départ
   if (!jeu.partie) return void (garde?.partie && !frag.neuf && demarrer());
   const menait = mene(), avance = garde?.partie && garde.date > jeu.gardeLe;
-  local.ecrire(`onglet.${jeu.cle}`, ONGLET);
+  mener();
   if (avance) {
     $$('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true })));
     Object.assign(jeu, { partie: garde.partie, gardeLe: garde.date, quete: null });
@@ -210,11 +213,11 @@ function reprendre() {
 }
 document.addEventListener('visibilitychange', reprendre);
 for (const x of ['focus', 'pageshow']) addEventListener(x, reprendre);
+addEventListener('pointerdown', () => { if (jeu?.partie && !mene()) reprendre(); }, true); // deux fenêtres côte à côte
 addEventListener('storage', (e) => { if (jeu?.partie && e.key === `rallye.onglet.${jeu.cle}` && !mene()) seTaire(); });
 
 /* ---------- La partie ---------- */
 function entrer() {
-  local.ecrire(`onglet.${jeu.cle}`, ONGLET);
   jeu.album = albumDe(jeu);
   jeu.lampe = garderAllume();
   menage(local.cles('partie.').map((c) => local.lire(c)?.source?.p).filter(Boolean));
