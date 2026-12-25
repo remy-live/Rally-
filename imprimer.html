@@ -9,7 +9,15 @@
 <link rel="icon" href="icones/rallye.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/commun.css">
 <link rel="stylesheet" href="css/imprimer.css">
-<script type="module" src="src/pages/imprimer.js"></script>
+<script>
+/* Page restée vide : réseau coupé pendant le chargement, ou navigateur trop ancien. Écrit pour être compris de tous les navigateurs. */
+function vide() {
+  var a = document.getElementById('app');
+  if (a && a.getElementsByTagName('noscript').length) a.innerHTML = '<div style="padding:2rem;max-width:36rem;margin:auto"><h1>La page ne s’est pas ouverte</h1><p>Vérifiez le réseau, puis réessayez. Si rien ne change, mettez le navigateur à jour.</p><p><button class="btn" onclick="location.reload()">Réessayer</button></p></div>';
+}
+window.addEventListener('load', function () { setTimeout(vide, 8000); });
+</script>
+<script type="module" src="src/pages/imprimer.js" onerror="vide()"></script>
 </head>
-<body><div id="app"></div></body>
+<body><div id="app"><noscript><p style="padding:2rem">Cette page a besoin de JavaScript.</p></noscript></div></body>
 </html>

@@ -11,7 +11,15 @@
 <link rel="apple-touch-icon" href="icones/rallye-180.png">
 <link rel="stylesheet" href="css/commun.css">
 <link rel="stylesheet" href="css/direct.css">
-<script type="module" src="src/direct/direct.js"></script>
+<script>
+/* Page restée vide : réseau coupé pendant le chargement, ou navigateur trop ancien. Écrit pour être compris de tous les navigateurs. */
+function vide() {
+  var a = document.getElementById('app');
+  if (a && a.getElementsByTagName('noscript').length) a.innerHTML = '<div style="padding:2rem;max-width:36rem;margin:auto"><h1>La page ne s’est pas ouverte</h1><p>Vérifiez le réseau, puis réessayez. Si rien ne change, mettez le navigateur à jour.</p><p><button class="btn" onclick="location.reload()">Réessayer</button></p></div>';
+}
+window.addEventListener('load', function () { setTimeout(vide, 8000); });
+</script>
+<script type="module" src="src/direct/direct.js" onerror="vide()"></script>
 <!-- modules -->
 <link rel="modulepreload" href="src/direct/direct.js">
 <link rel="modulepreload" href="src/direct/spectacle.js">
@@ -21,19 +29,19 @@
 <link rel="modulepreload" href="src/noyau/icones.js">
 <link rel="modulepreload" href="src/noyau/animations.js">
 <link rel="modulepreload" href="src/noyau/sons.js">
+<link rel="modulepreload" href="src/noyau/liens.js">
+<link rel="modulepreload" href="config.js">
 <link rel="modulepreload" href="src/noyau/stockage.js">
 <link rel="modulepreload" href="src/jeu/partie.js">
 <link rel="modulepreload" href="src/quetes/catalogue.js">
 <link rel="modulepreload" href="src/services/reception.js">
 <link rel="modulepreload" href="src/noyau/paquet.js">
 <link rel="modulepreload" href="src/services/direct.js">
-<link rel="modulepreload" href="config.js">
 <link rel="modulepreload" href="src/jeu/photos.js">
 <link rel="modulepreload" href="src/noyau/zip.js">
 <link rel="modulepreload" href="src/noyau/images.js">
 <link rel="modulepreload" href="src/noyau/camera.js">
 <link rel="modulepreload" href="src/jeu/chargement.js">
-<link rel="modulepreload" href="src/noyau/liens.js">
 <link rel="modulepreload" href="src/noyau/format.js">
 <link rel="modulepreload" href="src/noyau/texte.js">
 <link rel="modulepreload" href="src/noyau/version.js">

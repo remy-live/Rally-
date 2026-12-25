@@ -57,8 +57,9 @@ export function github({ jeton, depot }) {
     if (branche !== p && !(await tete(branche))) await appeler('/git/refs', { methode: 'POST', corps: { ref: `refs/heads/${branche}`, sha } });
   }
 
-  /* fichiers : [{ chemin, octets }] ; octets null = supprimer. Tout part en un seul enregistrement. */
-  async function deposer(fichiers, { branche, message = 'Mise à jour', surProgres } = {}) {
+  /* fichiers : [{ chemin, octets }] ; octets null = supprimer. Tout part en un seul enregistrement.
+     attendus (chemin → sha) : ce qu'on croit remplacer ; si un autre appareil a écrit entre-temps, rien ne part. */
+  async function deposer(fichiers, { branche, message = 'Mise à jour', surProgres, attendus } = {}) {
     const b = branche || await branchePrincipale();
     if (!(await tete(b))) await amorcer(b);
     const arbre = [];
@@ -69,6 +70,10 @@ export function github({ jeton, depot }) {
     surProgres?.(fichiers.length, fichiers.length);
     for (let essai = 0; ; essai++) {
       const base = await tete(b), c = await appeler(`/git/commits/${base}`);
+      if (attendus) {
+        const la = new Map((await lister(c.tree.sha)).map((x) => [x.chemin, x.sha]));
+        if (arbre.some((x) => (la.get(x.path) || null) !== (attendus.get(x.path) || null))) throw new ErreurService('conflit');
+      }
       let t;
       try { t = await appeler('/git/trees', { methode: 'POST', corps: { base_tree: c.tree.sha, tree: arbre } }); } catch (e) {
         // Supprimer un fichier déjà absent est refusé en bloc : on retire ces lignes

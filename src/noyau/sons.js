@@ -2,6 +2,7 @@
    Sur iPhone, rien ne sonne avant un premier appui : debloquer() est appelé par le bouton « Lancer ». */
 import { local } from './stockage.js';
 import { melanger } from './dom.js';
+import { estIphone } from './liens.js';
 
 let ctx = null, muet = local.lire('muet', false);
 const abonnes = new Set();
@@ -9,7 +10,7 @@ export const estMuet = () => muet;
 export function regler(m) {
   muet = !!m;
   local.ecrire('muet', muet);
-  if (muet) { taire(); arreterTous(); if (musique) musique.el.pause(); } else if (musique) musique.el.play().catch(() => {});
+  if (muet) { taire(); arreterTous(); musique?.el.pause(); } else lancerMusique();
   abonnes.forEach((f) => f(muet));
 }
 export const surMuet = (f) => { abonnes.add(f); return () => abonnes.delete(f); };
@@ -27,6 +28,27 @@ export function debloquer() {
   s.connect(c.destination);
   s.start(0);
 }
+
+/* ---------- Lecteurs ---------- */
+/* Sur iPhone, un son ne part tout seul que si son lecteur a été préparé pendant un appui. On en garde en réserve, prêts à servir,
+   et ce qui a été refusé (page rouverte en pleine partie) repart à l'appui suivant. */
+const reserve = [], prets = new WeakSet();
+const prendre = () => reserve.pop() || new Audio();
+function rendre(el) {
+  el.pause();
+  el.removeAttribute('src');
+  el.load();
+  el.loop = false;
+  el.volume = 1;
+  reserve.unshift(el);
+}
+function appui() {
+  while (reserve.length < 3) reserve.push(new Audio());
+  for (const el of reserve) if (!prets.has(el)) { prets.add(el); el.load(); }
+  if (ctx) contexte();
+  if (musique?.el.paused) lancerMusique();
+}
+if (typeof document !== 'undefined') document.addEventListener?.('click', appui, true);
 
 /* [fréquence, départ, durée, forme, volume] */
 const JINGLES = {
@@ -84,14 +106,13 @@ const joues = new Set();
 /* Joue un son de « debut » à « fin » (secondes) ; rend { arreter, el } */
 export function extrait(url, debut = 0, fin = 0, { surFin, forcer = false } = {}) {
   arreterTous();
-  const el = new Audio();
+  const el = prendre(), ecoute = new AbortController(), { signal } = ecoute;
+  const j = { el, arreter: () => { if (!joues.delete(j)) return; ecoute.abort(); clearInterval(t); rendre(el); baisserMusique(false); surFin?.(); } };
+  const t = setInterval(() => { if (fin && el.currentTime >= fin) j.arreter(); }, 60);
+  el.addEventListener('ended', j.arreter, { signal });
+  el.addEventListener('loadedmetadata', () => { if (debut) el.currentTime = debut; }, { signal, once: true });
   el.preload = 'auto';
   el.src = url;
-  const j = { el, arreter: () => { el.pause(); joues.delete(j); clearInterval(t); baisserMusique(false); surFin?.(); surFin = null; } };
-  const t = setInterval(() => { if (fin && el.currentTime >= fin) j.arreter(); }, 60);
-  el.addEventListener('ended', j.arreter);
-  const partir = () => { if (debut) el.currentTime = debut; };
-  if (el.readyState >= 1) partir(); else el.addEventListener('loadedmetadata', partir, { once: true });
   joues.add(j);
   baisserMusique(true);
   if (!muet || forcer) el.play().catch(() => j.arreter());
@@ -117,36 +138,43 @@ export function ambiance(moment, liste, volume = 0.45) {
   if (musique?.moment === moment) return;
   const ancienne = musique;
   musique = null;
-  if (ancienne) fondu(ancienne.el, 0, 700, true);
+  if (ancienne) fondu(ancienne.el, 0, 700, () => rendre(ancienne.el));
   if (!liste?.length) return;
-  const el = new Audio(piocher(moment, liste));
+  const el = prendre();
+  el.src = piocher(moment, liste);
   el.loop = true;
   el.volume = 0;
   musique = { moment, el, volume };
-  if (muet) return;
-  el.play().then(() => musique?.el === el && fondu(el, volume, 900)).catch(() => {});
+  lancerMusique();
 }
-function fondu(el, cible, ms, couper) {
+function lancerMusique() {
+  if (!musique || muet || baisse || document.hidden) return;
+  const { el, volume } = musique;
+  el.play().then(() => musique?.el === el && fondu(el, volume, 900)).catch(() => {}); // refusé : l'appui suivant la relance
+}
+const fondus = new WeakMap();
+function fondu(el, cible, ms, ensuite) {
+  clearInterval(fondus.get(el));
+  // Un iPhone garde son propre volume : on passe d'une musique à l'autre sans fondu
+  if (estIphone()) { el.volume = cible; return void ensuite?.(); }
   const v0 = el.volume, t0 = performance.now();
-  const pas = () => {
+  const t = setInterval(() => {
     const k = Math.min(1, (performance.now() - t0) / ms);
-    try { el.volume = Math.max(0, Math.min(1, v0 + (cible - v0) * k)); } catch { /* iOS ignore le volume */ }
-    if (k < 1) setTimeout(pas, 50);
-    else if (couper) { el.pause(); el.removeAttribute('src'); }
-  };
-  pas();
+    el.volume = v0 + (cible - v0) * k;
+    if (k === 1) { clearInterval(t); ensuite?.(); }
+  }, 50);
+  fondus.set(el, t);
 }
 let baisse = false;
 function baisserMusique(oui) {
   if (!musique || baisse === oui) { baisse = oui; return; }
   baisse = oui;
   // iOS ne laisse pas régler le volume : on met la musique en pause pendant un extrait
-  if (oui) musique.el.pause(); else if (!muet) musique.el.play().catch(() => {});
+  if (oui) musique.el.pause(); else lancerMusique();
 }
-export const stopAmbiance = () => ambiance(null, []);
 if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', () => {
   if (!musique) return;
-  if (document.hidden) musique.el.pause(); else if (!muet && !baisse) musique.el.play().catch(() => {});
+  if (document.hidden) musique.el.pause(); else lancerMusique();
 });
 
 /* ---------- Lecture à voix haute ---------- */

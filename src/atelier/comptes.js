@@ -1,5 +1,5 @@
 /* Les comptes du créateur : GitHub pour publier, GitHub ou Google Drive pour retrouver ses rallyes sur tous ses appareils. */
-import { h, icone, bouton, message, dialogue, confirmer, copier, differer, demander } from '../noyau/dom.js';
+import { h, icone, bouton, message, dialogue, confirmer, copier, differer, demander, attendre } from '../noyau/dom.js';
 import { reglage, reglerValeur } from '../noyau/stockage.js';
 import { cleNouvelle, compacter, decompacter } from '../noyau/paquet.js';
 import { qrSvg, scanner } from '../noyau/qr.js';
@@ -11,6 +11,7 @@ import config from '../../config.js';
 
 let compte = { github: null, espace: null, dernier: 0 }, etat = 'repos', detail = '', enCours = null;
 const abonnes = new Set();
+/* f(état, détail) ; l'état « recu » donne la liste des rallyes mis à jour par un autre appareil */
 export const surSynchro = (f) => { abonnes.add(f); return () => abonnes.delete(f); };
 const dire = (e, d = '') => { etat = e; detail = d; abonnes.forEach((f) => f(e, d)); };
 export const etatSynchro = () => ({ etat: !compte.espace ? 'aucun' : compte.espace === 'drive' && !driveOuvert() ? 'expire' : etat, detail, dernier: compte.dernier, espace: compte.espace });
@@ -30,10 +31,13 @@ export function lancerSynchro({ bavard = false } = {}) {
   const E = espace();
   if (!E || navigator.onLine === false) { if (bavard) message(E ? 'Pas de réseau pour l’instant.' : 'Connectez-vous pour synchroniser.'); return Promise.resolve(null); }
   dire('marche');
-  enCours = synchroniser(E, { surProgres: (x) => dire('marche', x) }).then(async (b) => {
+  // Deux appareils qui envoient au même moment : le second relit, puis recommence
+  const essayer = (n) => synchroniser(E, { surProgres: (x) => dire('marche', x) }).catch((e) => { if (e.code !== 'conflit' || !n) throw e; return attendre(1500).then(() => essayer(n - 1)); });
+  enCours = essayer(2).then(async (b) => {
     compte.dernier = Date.now();
     await garder();
     dire('repos');
+    if (b.ids.length) abonnes.forEach((f) => f('recu', b.ids));
     if (b.conflits.length) dialogue({ titre: 'Deux versions différentes', corps: [h('p', 'Ce rallye a changé ici et sur un autre appareil. Rien n’est perdu : l’autre version est à côté, dans votre liste.'), h('ul', b.conflits.map((x) => h('li', x)))] });
     else if (bavard) message(b.recus || b.envoyes || b.supprimes ? `Synchronisé : ${[b.envoyes && `${b.envoyes} envoyé${b.envoyes > 1 ? 's' : ''}`, b.recus && `${b.recus} reçu${b.recus > 1 ? 's' : ''}`, b.supprimes && `${b.supprimes} supprimé${b.supprimes > 1 ? 's' : ''}`].filter(Boolean).join(', ')}.` : 'Tout est déjà à jour.', { type: 'succes' });
     return b;

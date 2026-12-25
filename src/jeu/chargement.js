@@ -50,7 +50,6 @@ async function ouvrir(octets, cle) {
     return { P, medias: m };
   } catch (e) {
     if (e.message === 'cle') throw new Souci(t('Ce lien est incomplet : la fin a été coupée. Redemandez-le ou scannez le QR.'), 'cle');
-    if (e.message === 'navigateur') throw new Souci(t('Ce navigateur est trop ancien. Mettez le téléphone à jour, ou essayez avec Chrome.'), 'navigateur');
     throw new Souci(t('Ce fichier n’est pas un rallye.'), 'format');
   }
 }

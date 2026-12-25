@@ -80,6 +80,18 @@ export async function ecrire(magasin, objet) {
   if (enMemoire) return void memoire.get(magasin).set(objet[MAGASINS[magasin]], objet);
   await operation(magasin, 'readwrite', (s) => { s.put(objet); });
 }
+/* Lire, changer et réécrire d'un seul tenant, sans que rien ne s'intercale. faire(ancien) rend le ou les objets à écrire, ou rien pour ne pas y toucher. */
+export async function modifier(magasin, cle, faire) {
+  await ouvrir();
+  if (enMemoire) {
+    for (const x of [faire(memoire.get(magasin).get(cle))].flat()) if (x) memoire.get(magasin).set(x[MAGASINS[magasin]], x);
+    return;
+  }
+  await operation(magasin, 'readwrite', (s) => {
+    const r = s.get(cle);
+    r.onsuccess = () => { for (const x of [faire(r.result)].flat()) if (x) s.put(x); };
+  });
+}
 export async function effacer(magasin, cle) {
   await ouvrir();
   if (enMemoire) return void memoire.get(magasin).delete(cle);

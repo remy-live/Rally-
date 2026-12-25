@@ -1,5 +1,5 @@
 /* Tout ce qui se colle, s'affiche ou se tient à la main : affiche, planche de QR, fiche organisateur, version papier. */
-import { h, $, bouton, surveillerErreurs, message } from '../noyau/dom.js';
+import { h, $, icone, bouton, surveillerErreurs, message } from '../noyau/dom.js';
 import { lire, adresseMedia, local } from '../noyau/stockage.js';
 import { nettoyer, REGLAGES } from '../noyau/format.js';
 import { lireFragment, lienJouer, lienEtape } from '../noyau/liens.js';
@@ -31,7 +31,7 @@ async function demarrer() {
     for (const [k] of utiles) if (choisis.has(k)) l.push(...(await FAIRE[k]({ grand: grand.checked })));
     feuilles.replaceChildren(...(l.length ? l : [h('div', { class: 'feuille' }, h('p', 'Cochez ce que vous voulez imprimer.'))]));
   };
-  page.replaceChildren(h('header', { class: 'outils' }, h('h1', P.titre || 'Sans titre'), utiles.map(([k, x]) => h('label', { class: 'case' }, h('input', { type: 'checkbox', checked: choisis.has(k), onchange: (e) => { e.target.checked ? choisis.add(k) : choisis.delete(k); dessiner(); } }), h('span', x))), aQr && h('label', { class: 'case' }, grand, h('span', 'Grands QR')), bouton('Imprimer', { icone: 'printer', onclick: () => window.print() }),
+  page.replaceChildren(h('header', { class: 'outils' }, h('a', { class: 'btn rond discret', href: `atelier.html#id=${P.id}`, 'aria-label': 'Retour à l’Atelier' }, icone('chevron-left', 24)), h('h1', P.titre || 'Sans titre'), utiles.map(([k, x]) => h('label', { class: 'case' }, h('input', { type: 'checkbox', checked: choisis.has(k), onchange: (e) => { e.target.checked ? choisis.add(k) : choisis.delete(k); dessiner(); } }), h('span', x))), aQr && h('label', { class: 'case' }, grand, h('span', 'Grands QR')), bouton('Imprimer', { icone: 'printer', onclick: () => window.print() }),
     !pub && h('p', { class: 'note' }, 'Le rallye n’est pas encore publié : l’affiche n’a pas de QR de départ, et les QR d’étape ne marcheront qu’avec le lecteur de la page. Publiez-le avant d’imprimer pour de bon.'), pub && modifieDepuis(P) && h('p', { class: 'note' }, 'Vous avez modifié le rallye depuis la publication. Les QR restent bons, mais republiez pour que les joueurs aient la dernière version.')), feuilles);
   await dessiner();
 }

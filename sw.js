@@ -1,5 +1,5 @@
 /* Fichier fabriqué par « npm run preparer » : ne pas modifier à la main. */
-const VERSION = '74949c7847', CACHE = 'rallye-' + VERSION;
+const VERSION = '717e4a4a8d', CACHE = 'rallye-' + VERSION;
 /* Le jeu entier, gardé dès la première visite */
 const JEU = [
   "index.html",
@@ -27,10 +27,10 @@ const JEU = [
   "src/noyau/zoom.js",
   "src/noyau/animations.js",
   "src/noyau/sons.js",
+  "src/noyau/liens.js",
   "src/jeu/guide.js",
   "src/noyau/ecran.js",
   "src/noyau/position-aide.js",
-  "src/noyau/liens.js",
   "src/noyau/position.js",
   "src/noyau/qr.js",
   "src/quetes/catalogue.js",
@@ -113,6 +113,7 @@ const RESTE = [
   "src/atelier/verifier.js",
   "src/direct/direct.js",
   "src/direct/spectacle.js",
+  "src/noyau/degonfler.js",
   "src/noyau/son-outils.js",
   "src/noyau/triable.js",
   "src/pages/catalogue.js",

@@ -1,7 +1,7 @@
 /* Le guide : une flèche, une distance, et l'étape qui se débloque toute seule à l'arrivée. L'écran noir économise la batterie. */
 import { h, svg, icone, bouton } from '../noyau/dom.js';
 import { t, langueActive } from '../noyau/langue.js';
-import { suivre, distance, cap, cardinal, arrive, autoriserBoussole, ecouterCap } from '../noyau/position.js';
+import { suivre, distance, cap, cardinal, arrive, suiteAngle, autoriserBoussole, ecouterCap } from '../noyau/position.js';
 import { expliquerPosition } from '../noyau/position-aide.js';
 import { distanceTexte } from '../noyau/texte.js';
 import { jingle, vibrer } from '../noyau/sons.js';
@@ -12,7 +12,7 @@ const FLECHE = '<path d="M50 6 84 88 50 70 16 88z" fill="#ff7a2e" stroke="#fff" 
 /* Rend true si l'équipe est arrivée, false si elle ferme le guide */
 export function guider({ cible, titre, fleche = true }) {
   return new Promise((rendre) => {
-    let fini = false, pos = null, orientation = null, source = null, dedans = 0;
+    let fini = false, pos = null, orientation = null, source = null, tourne = null, dedans = 0;
     const dessin = svg('0 0 100 100', FLECHE, { class: 'guide-fleche', 'aria-hidden': 'true' });
     const m = h('b', { class: 'guide-distance' }, '…'), info = h('p', { class: 'guide-info', role: 'status' }, t('Je cherche votre position…')), precision = h('span', { class: 'guide-precision' });
     const d = h('dialog', { class: 'plein guide', 'aria-label': t('Guide') },
@@ -20,21 +20,29 @@ export function guider({ cible, titre, fleche = true }) {
       h('div', { class: 'guide-corps' }, fleche ? dessin : null, m, info, precision),
       h('div', { class: 'plein-pied' }, h('p', { class: 'scan-aide' }, t('Regardez la rue, pas l’écran : le téléphone sonnera à l’arrivée.')), h('div', { class: 'rang centre' }, bouton(t('Écran noir'), { icone: 'moon', classe: 'verre', onclick: () => d.classList.add('noir') }))));
     d.append(h('button', { type: 'button', class: 'guide-voile', 'aria-label': t('Rallumer l’écran'), onclick: () => d.classList.remove('noir') }, h('span', t('Touchez pour rallumer'))));
+    const ecrire = (el, x) => { if (el.textContent !== x) el.textContent = x; }; // la boussole parle soixante fois par seconde
     const afficher = () => {
       if (!pos) return;
       const dist = distance(pos, cible), r = arrive(pos, cible), angle = cap(pos, cible);
-      m.textContent = r.ok ? t('Vous y êtes !') : distanceTexte(Math.max(0, dist));
-      precision.textContent = t('Précision : {n} m', { n: Math.round(pos.precision) });
+      ecrire(m, r.ok ? t('Vous y êtes !') : distanceTexte(Math.max(0, dist)));
+      ecrire(precision, t('Précision : {n} m', { n: Math.round(pos.precision) }));
       precision.classList.toggle('mauvaise', pos.precision > 35);
       const sens = orientation ?? (source === null && pos.vitesse > 0.7 && Number.isFinite(pos.capGps) ? pos.capGps : null);
-      dessin.style.transform = `rotate(${angle - (sens ?? 0)}deg)`;
+      tourne = suiteAngle(tourne, angle - (sens ?? 0));
+      dessin.style.transform = `rotate(${tourne}deg)`;
       dessin.classList.toggle('fixe', sens === null);
-      info.textContent = sens === null ? t('Vers {c}. Marchez quelques pas pour orienter la flèche.', { c: cardinal(angle, langueActive()) }) : t('Vers {c}', { c: cardinal(angle, langueActive()) });
-      if (r.ok && !r.imprecis && ++dedans >= (r.distance <= (cible.rayon || 25) ? 1 : 2)) finir(true);
-      else if (!r.ok) dedans = 0;
+      ecrire(info, t(sens === null ? 'Vers {c}. Marchez quelques pas pour orienter la flèche.' : 'Vers {c}', { c: cardinal(angle, langueActive()) }));
+    };
+    // Au bord de la zone, une mesure isolée ne suffit pas : on en attend une deuxième
+    const recevoir = (p) => {
+      const r = arrive(p, cible);
+      pos = p;
+      afficher();
+      if (!r.ok) dedans = 0;
+      else if (!r.imprecis && ++dedans >= (r.distance <= (cible.rayon || 25) ? 1 : 2)) finir(true);
     };
     const lampe = garderAllume();
-    const arretPos = suivre((p) => { pos = p; afficher(); }, (e) => { info.textContent = expliquerPosition(e); });
+    const arretPos = suivre(recevoir, (e) => { info.textContent = expliquerPosition(e); });
     let arretCap = () => {};
     if (fleche) autoriserBoussole().then((ok) => { if (ok && !fini) arretCap = ecouterCap((c) => { source = 'boussole'; orientation = c; afficher(); }); });
     function finir(v) {

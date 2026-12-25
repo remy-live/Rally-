@@ -1,5 +1,5 @@
 import { h, t, bouton } from './commun.js';
-import { mesurer, distance, cap, destination, cardinal, autoriserBoussole, ecouterCap } from '../noyau/position.js';
+import { mesurer, distance, cap, destination, cardinal, suiteAngle, autoriserBoussole, ecouterCap } from '../noyau/position.js';
 import { expliquerPosition } from '../noyau/position-aide.js';
 import { langueActive } from '../noyau/langue.js';
 import { svg } from '../noyau/dom.js';
@@ -15,11 +15,11 @@ export default {
     const phrase = h('p', { class: 'cap-phrase' }, t('Marchez {d} m vers {c}', { d, c: cardinal(a, langueActive()) }), m.donnerAngle !== false && h('small', ` (${Math.round(a)}°)`));
     const rose = svg('0 0 200 200', ROSE, { class: 'boussole', role: 'img', 'aria-label': t('Boussole') });
     const etat = h('p', { class: 'aide', role: 'status' });
-    let arret = null, vu = false;
+    let arret = null, vu = false, aiguille = null;
     const allumer = bouton(t('Activer la boussole'), { icone: 'compass', classe: 'secondaire', onclick: async () => {
       if (!(await autoriserBoussole())) { etat.textContent = t('Pas de boussole sur cet appareil : repérez le nord avec le soleil ou un plan.'); allumer.hidden = true; return; }
       allumer.hidden = true;
-      arret = ecouterCap((c) => { vu = true; rose.querySelector('#rose').style.transform = `rotate(${-c}deg)`; });
+      arret = ecouterCap((c) => { vu = true; aiguille = suiteAngle(aiguille, -c); rose.querySelector('#rose').style.transform = `rotate(${aiguille}deg)`; });
       setTimeout(() => { if (!vu) etat.textContent = t('La boussole ne répond pas : repérez le nord avec le soleil ou un plan.'); }, 2500);
     } });
     const ici = bouton(t('J’y suis'), { icone: 'flag', classe: 'grand', onclick: async () => {

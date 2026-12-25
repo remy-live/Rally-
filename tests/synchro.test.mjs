@@ -6,7 +6,7 @@ import { nouveauParcours } from '../src/noyau/format.js';
 /* Un appareil et un espace de synchro, en mémoire */
 function appareil() {
   const m = Object.fromEntries(['brouillons', 'medias', 'reglages', 'banque'].map((x) => [x, new Map()])), cle = (n) => (n === 'reglages' ? 'cle' : 'id');
-  return { lire: async (n, k) => structuredClone(m[n].get(k)), lireTout: async (n) => [...m[n].values()].map((x) => structuredClone(x)), lireCles: async (n) => [...m[n].keys()], ecrire: async (n, o) => void m[n].set(o[cle(n)], structuredClone(o)), effacer: async (n, k) => void m[n].delete(k), m };
+  return { lire: async (n, k) => structuredClone(m[n].get(k)), lireTout: async (n) => [...m[n].values()].map((x) => structuredClone(x)), lireCles: async (n) => [...m[n].keys()], ecrire: async (n, o) => void m[n].set(o[cle(n)], structuredClone(o)), modifier: async (n, k, faire) => { for (const x of [faire(structuredClone(m[n].get(k)))].flat()) if (x) m[n].set(x[cle(n)], structuredClone(x)); }, effacer: async (n, k) => void m[n].delete(k), m };
 }
 function espace() {
   const f = new Map();
@@ -75,4 +75,53 @@ test('la banque d’énigmes se fusionne', async () => {
   await synchroniser(E, { magasin: a, maintenant: 110 });
   await synchroniser(E, { magasin: b, maintenant: 120 });
   assert.equal((await b.lire('banque', 'x')).q, 'Un corrigé ?');
+});
+test('modifié ici pendant la réception : rien n’est écrasé, les deux versions restent', async () => {
+  const tel = appareil(), mac = appareil(), E = espace(), P = parcours('Fête'), titres = async (a) => (await a.lireTout('brouillons')).map((b) => b.parcours.titre.replace(/ \(autre version.*/, '')).sort();
+  await poser(tel, P, 100);
+  await synchroniser(E, { magasin: tel });
+  await synchroniser(E, { magasin: mac });
+  await poser(mac, { ...structuredClone(P), titre: 'Du Mac' }, 200);
+  await synchroniser(E, { magasin: mac });
+  const lent = { ...E, lire: async (nom) => { if (nom.startsWith('parcours-')) await poser(tel, { ...structuredClone(P), titre: 'Tapé pendant ce temps' }, 300); return E.lire(nom); } };
+  const r = await synchroniser(lent, { magasin: tel });
+  assert.deepEqual([r.recus, r.ids], [0, []]);
+  assert.deepEqual(await titres(tel), ['Tapé pendant ce temps']);
+  assert.equal((await synchroniser(E, { magasin: tel })).conflits.length, 1);
+  await synchroniser(E, { magasin: mac });
+  assert.deepEqual(await titres(tel), ['Du Mac', 'Tapé pendant ce temps']);
+  assert.deepEqual(await titres(mac), ['Du Mac', 'Tapé pendant ce temps']);
+});
+test('modifié ou supprimé pendant l’envoi : l’envoi suivant part, rien ne revient', async () => {
+  const tel = appareil(), mac = appareil(), E = espace(), P = parcours('Un'), Q = parcours('Deux');
+  await poser(tel, P, 100);
+  await poser(tel, Q, 100);
+  const lent = { ...E, ecrire: async (l) => { const r = await E.ecrire(l); await poser(tel, { ...structuredClone(P), titre: 'Un, corrigé' }, 200); await tel.effacer('brouillons', Q.id); await noterSuppression(Q.id, tel); return r; } };
+  await synchroniser(lent, { magasin: tel });
+  assert.deepEqual((await tel.lireTout('brouillons')).map((b) => b.parcours.titre), ['Un, corrigé']);
+  assert.equal((await synchroniser(E, { magasin: tel })).envoyes, 1);
+  await synchroniser(E, { magasin: mac });
+  assert.deepEqual((await mac.lireTout('brouillons')).map((b) => b.parcours.titre), ['Un, corrigé']);
+});
+test('la publication la plus récente gagne partout, un retrait aussi', async () => {
+  const tel = appareil(), mac = appareil(), E = espace(), P = parcours('Parc'), pub = (version) => ({ version, cle: `c${version}`, date: 1 });
+  const etat = async (a) => { const x = (await a.lire('brouillons', P.id)).parcours; return x.publication?.version ?? `retiré ${x.retire}`; };
+  await poser(tel, { ...P, publication: pub(1) }, 100);
+  await synchroniser(E, { magasin: tel });
+  await synchroniser(E, { magasin: mac });
+  assert.equal(await etat(mac), 1);
+  // Le Mac republie ; le téléphone, lui, n'a fait que rouvrir le rallye
+  await poser(mac, { ...structuredClone(P), publication: pub(2) }, 200);
+  await poser(tel, { ...structuredClone(P), publication: pub(1) }, 210);
+  for (const a of [tel, mac, tel]) await synchroniser(E, { magasin: a, maintenant: 220 });
+  assert.deepEqual([await etat(tel), await etat(mac)], [2, 2]);
+  // Retiré sur le Mac : le téléphone ne remet pas l'ancien lien
+  await poser(mac, { ...structuredClone(P), publication: null, retire: 2 }, 300);
+  for (const a of [mac, tel, mac, tel]) await synchroniser(E, { magasin: a, maintenant: 320 });
+  assert.deepEqual([await etat(tel), await etat(mac)], ['retiré 2', 'retiré 2']);
+  // Republié ensuite depuis le téléphone
+  await poser(tel, { ...structuredClone(P), publication: pub(3), retire: 0 }, 400);
+  for (const a of [tel, mac]) await synchroniser(E, { magasin: a });
+  assert.deepEqual([await etat(tel), await etat(mac)], [3, 3]);
+  assert.equal((await tel.lireTout('brouillons')).length + (await mac.lireTout('brouillons')).length, 2, 'aucune copie inutile');
 });

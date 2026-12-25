@@ -45,8 +45,12 @@ async function demarrer() {
   await listeRallyes();
   menageMedias().catch(() => {});
   if (google) message('Google est connecté.', { type: 'succes' });
-  lancerSynchro().then((b) => b && (b.recus || b.supprimes || b.conflits.length) && !A && listeRallyes());
+  rafraichir();
 }
+/* Ce qui a changé sur les autres appareils arrive à l'ouverture, et en revenant sur la page */
+const rafraichir = () => lancerSynchro().then((b) => b && (b.recus || b.supprimes || b.conflits.length) && !A && listeRallyes());
+let partiLe = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) partiLe = Date.now(); else if (Date.now() - partiLe > 30000) rafraichir(); });
 const aller = (id) => { location.hash = id ? `#id=${id}` : ''; };
 
 /* ---------- La liste des rallyes ---------- */
@@ -128,7 +132,7 @@ async function ouvrirEditeur(id) {
       { icone: 'redo-2', texte: 'Rétablir', inactif: !projet.peutRetablir(), faire: () => projet.retablir() },
       { icone: 'upload', texte: projet.P.publication ? 'Republier' : 'Publier', faire: () => publier(A) },
       projet.P.publication && { icone: 'share-2', texte: 'Partager les liens', faire: () => partager(A) },
-      { icone: 'printer', texte: 'Imprimer', aide: 'QR, affiche, fiche organisateur, version papier', faire: async () => { await projet.sauver(); open(`imprimer.html#id=${projet.id}`, '_blank'); } },
+      { icone: 'printer', texte: 'Imprimer', aide: 'QR, affiche, fiche organisateur, version papier', faire: async () => { await projet.sauver(); location.href = `imprimer.html#id=${projet.id}`; } },
       { icone: 'file-down', texte: 'Enregistrer en fichier', aide: poidsTexte(projet.poids()), faire: () => exporterFichier(A) },
       { icone: 'refresh-cw', texte: 'Compte et synchronisation', faire: () => ouvrirComptes(majEtat) },
     ].filter(Boolean));
@@ -270,10 +274,16 @@ async function ouvrirEditeur(id) {
     if (quoi === 'tout') dessiner();
     if (quoi === 'contenu') { clearTimeout(tListe); tListe = setTimeout(() => { if (A === moi) { dessinerListe(); carte?.actualiser(); } }, 250); local.ecrire('auteur', projet.P.auteur || null); }
     majEtat(quoi);
-    if (quoi === 'enregistre') synchroBientot();
+    if (quoi === 'deux') message('Ce rallye a aussi changé sur un autre appareil ou dans un autre onglet. L’autre version est à côté, dans votre liste.', { duree: 8000 });
+    if (quoi === 'enregistre' || quoi === 'deux') synchroBientot();
   });
+  /* Reçu d'un autre appareil. Une boîte ouverte travaille encore sur l'ancienne version : on attend qu'elle se ferme. */
+  async function recevoir() {
+    while (A === moi && document.querySelector('dialog[open]')) await attendre(500);
+    if (A === moi && (await projet.recharger())) message('Mis à jour depuis votre autre appareil.', { type: 'succes' });
+  }
   let tListe = null;
-  const offSync = surSynchro(() => majEtat()), clavier = (e) => {
+  const offSync = surSynchro((quoi, ids) => { if (quoi !== 'recu') majEtat(); else if (ids.includes(projet.id)) recevoir(); }), clavier = (e) => {
     if (!(e.ctrlKey || e.metaKey) || document.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase();
     if (k === 'z') { e.preventDefault(); e.shiftKey ? projet.retablir() : projet.annuler(); } else if (k === 'y') { e.preventDefault(); projet.retablir(); } else if (k === 's') { e.preventDefault(); projet.sauver().then(() => { message('Enregistré.', { type: 'succes', duree: 1500 }); lancerSynchro(); }); }
@@ -289,6 +299,7 @@ async function ouvrirEditeur(id) {
   finPage = () => { offSync(); document.removeEventListener('keydown', clavier); document.removeEventListener('paste', colle); removeEventListener('pagehide', partir); large.removeEventListener('change', taille); carte?.fermer(); synchroBientot.vite(); };
   document.title = `${projet.P.titre || 'Sans titre'} · Atelier`;
   dessiner();
+  lancerSynchro();
 }
 
 demarrer(); // en dernier : tout ce qui précède doit être prêt

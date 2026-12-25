@@ -87,7 +87,7 @@ export async function publier(A) {
     projet.noter((p) => nettoyerMedias(p));
     await preparerPlan(A, dire);
     dire('Chiffrement…');
-    const avant = P.publication, cle = avant?.cle || cleNouvelle(), codeCopie = avant?.codeCopie || identifiant(10), version = (avant?.version || 0) + 1, V = versionJoueurs(projet.P);
+    const avant = P.publication, cle = avant?.cle || cleNouvelle(), codeCopie = avant?.codeCopie || identifiant(10), version = (avant?.version || P.retire || 0) + 1, V = versionJoueurs(projet.P);
     if (V.fiche.public) Object.assign(V.options, { telephone: '', photos: 'telephone', direct: false });
     const medias = await rassembler(projet, V), octets = await empaqueter({ parcours: V, medias, extra: { version, date: Date.now(), copie: await empreinte(codeCopie) } }, cle);
     let pub;
@@ -105,7 +105,7 @@ export async function publier(A) {
       dire('Vérification du lien…');
       await enLigne(P.id, c.depot, version);
     }
-    projet.noter((p) => { p.publication = pub; });
+    projet.noter((p) => Object.assign(p, { publication: pub, retire: 0 }));
     await projet.sauver();
     attente.close();
     attente.remove();
@@ -166,7 +166,7 @@ export async function partager(A, { neuf = false } = {}) {
       qrSvg(jouer).then((q) => qr.append(q));
       return [change && h('p', { class: 'note' }, icone('triangle-alert', 20), h('span', 'Vous avez modifié le rallye depuis la dernière publication. ', h('button', { type: 'button', class: 'lien', onclick: () => fermer('publier') }, 'Republier'))),
         h('div', { class: 'partage-haut' }, qr, h('div', { class: 'pile' }, h('h3', 'Le lien pour jouer'), h('p', { class: 'lien-texte' }, jouer), h('div', { class: 'rang' }, bouton('Partager', { icone: 'share-2', onclick: () => partagerLien(jouer, { titre: P.titre, texte: `Un rallye vous attend : ${P.titre}` }) }), bouton('Copier', { icone: 'copy', classe: 'secondaire', onclick: () => copier(jouer) }), bouton('Image du QR', { icone: 'download', classe: 'secondaire', onclick: async () => donnerFichiers([new File([await qrPng(jouer)], `qr-${nomFichier(P.titre)}.png`, { type: 'image/png' })], P.titre) })), h('p', { class: 'aide' }, `Version ${pub.version}, ${quand(pub.date)}. Corrigez et republiez quand vous voulez : le lien et les QR restent les mêmes, même en pleine partie.`))),
-        h('a', { class: 'btn vif grand', href: `imprimer.html#id=${P.id}`, target: '_blank' }, icone('printer', 22), h('span', 'Imprimer les QR, l’affiche et la fiche organisateur')),
+        h('a', { class: 'btn vif grand', href: `imprimer.html#id=${P.id}` }, icone('printer', 22), h('span', 'Imprimer les QR, l’affiche et la fiche organisateur')),
         !P.fiche.public && ligne('presentation', 'Tableau de bord', 'Pour vous : équipes, photos, commandes, podium', lienOrganisateur(pub)), ligne('footprints', 'Lien d’essai', 'Pour vérifier sur place : rien n’arrive au tableau de bord', lienJouer(pub, { v: 1 })), ligne('copy', 'Copie modifiable', 'Pour un collègue : tout y est, réponses comprises', lienCopier(pub)),
         P.fiche.public && h('a', { class: 'btn secondaire', href: 'catalogue.html', target: '_blank' }, icone('map', 20), h('span', 'Voir le catalogue')),
         h('div', { class: 'rang' }, bouton('Republier', { icone: 'upload', classe: change ? '' : 'secondaire', onclick: () => fermer('publier') }), bouton('Envoyer le fichier', { icone: 'file-down', classe: 'secondaire', onclick: () => exporterFichier(A) }), bouton('Retirer du site', { icone: 'eye-off', classe: 'discret', onclick: () => fermer('retirer') }))];
@@ -186,7 +186,7 @@ async function depublier(A) {
     const g = github({ jeton: c.jeton, depot: pub.depot }), f = [{ chemin: `parcours/${P.id}.rallye`, octets: null }, { chemin: `parcours/${P.id}.json`, octets: null }];
     if (pub.catalogue || P.fiche.public) { f.push({ chemin: `parcours/${P.id}.jpg`, octets: null }); const brut = await g.lireFichier('parcours/catalogue.json').catch(() => null); if (brut) { const j = JSON.parse(new TextDecoder().decode(brut)); f.push({ chemin: 'parcours/catalogue.json', octets: new TextEncoder().encode(JSON.stringify({ rallyes: (j.rallyes || []).filter((x) => x.id !== P.id) }, null, 1)) }); } }
     await g.deposer(f, { message: 'Rallye retiré' });
-    projet.noter((p) => { p.publication = null; });
+    projet.noter((p) => Object.assign(p, { publication: null, retire: pub.version }));
     A.dessiner();
     message('Le rallye n’est plus en ligne.', { type: 'succes' });
   } catch (e) { message(e.message, { type: 'erreur', duree: 6000 }); }

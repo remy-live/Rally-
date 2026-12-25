@@ -113,6 +113,8 @@ export function espaceDrive() {
       for (const [i, f] of fichiers.entries()) {
         surProgres?.(i, fichiers.length);
         const x = connus.get(f.nom);
+        // Un autre appareil a écrit depuis qu'on a lu : on n'écrase pas son travail
+        if (x && /\.json$/.test(f.nom) && (await json(`${API}/files/${x.id}?fields=md5Checksum`)).md5Checksum !== x.rev) throw new ErreurDrive('conflit', 'Le Drive a changé pendant l’envoi. Recommencez.');
         if (f.octets == null) { if (x) { await appeler(`${API}/files/${x.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' }); connus.delete(f.nom); } continue; }
         const r = await envoyer({ id: x?.id, nom: f.nom, parent: p, octets: f.octets, mime: f.mime });
         connus.set(f.nom, { id: r.id, rev: r.md5Checksum, taille: +r.size || 0 });

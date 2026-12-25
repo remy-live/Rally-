@@ -28,7 +28,7 @@ export function espaceGithub({ jeton, depot, cleSynchro }) {
     async ecrire(fichiers, surProgres) {
       const l = [];
       for (const f of fichiers) l.push({ chemin: `atelier/${f.nom}`, octets: f.octets == null ? null : await chiffrer(await comprimer(f.octets), cleSynchro) });
-      const r = await g.deposer(l, { branche: BRANCHE, message: 'Synchronisation de l’Atelier', surProgres });
+      const r = await g.deposer(l, { branche: BRANCHE, message: 'Synchronisation de l’Atelier', surProgres, attendus: new Map([...connus.values()].map((x) => [x.chemin, x.sha])) });
       return Object.fromEntries(Object.entries(r).map(([k, v]) => [k.slice(8), v]));
     },
   };
@@ -36,11 +36,25 @@ export function espaceGithub({ jeton, depot, cleSynchro }) {
 
 const enOctets = (o) => enc.encode(JSON.stringify(o));
 const lireJson = async (espace, nom) => { const o = await espace.lire(nom); return o ? JSON.parse(dec.decode(o)) : null; };
-const contenu = (P) => { const { modifie, publication, ...r } = P; void modifie; void publication; return JSON.stringify(r); };
+const contenu = (P) => JSON.stringify({ ...P, modifie: 0, publication: 0, retire: 0 });
+export const memeContenu = (P, Q) => contenu(P) === contenu(Q);
+/* Où en est la publication : son numéro, et un demi de plus si elle a été retirée ensuite */
+const rang = (P) => P?.publication?.version || (P?.retire ? P.retire + 0.5 : 0);
+/* Sans la clé de publication, les QR déjà imprimés ne marcheraient plus : on garde toujours l'état le plus récent. Rend true si P a repris celui de Q. */
+export function garderPublication(P, Q) {
+  if (rang(Q) <= rang(P)) return false;
+  Object.assign(P, { publication: Q.publication || null, retire: Q.retire || 0 });
+  return true;
+}
+/* Quand un rallye a changé à deux endroits, l'autre version devient un brouillon à part */
+export function mettreDeCote(P, maj, maintenant = Date.now()) {
+  const copie = { ...structuredClone(P), id: identifiant(10), publication: null, retire: 0, titre: `${P.titre || 'Sans titre'} (autre version, ${quand(maj, maintenant)})` };
+  return { id: copie.id, parcours: copie, maj: maintenant, cree: maintenant, sync: {} };
+}
 
 /* magasin : là où sont rangés les brouillons de cet appareil (remplaçable pour les essais) */
 export async function synchroniser(espace, { magasin = stockage, surProgres = () => {}, maintenant = Date.now() } = {}) {
-  const S = magasin, code = espace.code, bilan = { envoyes: 0, recus: 0, conflits: [], supprimes: 0 };
+  const S = magasin, code = espace.code, bilan = { envoyes: 0, recus: 0, conflits: [], supprimes: 0, ids: [] };
   surProgres('Comparaison…');
   const la = new Map((await espace.lister()).map((x) => [x.nom, x])), ici = new Map((await S.lireTout('brouillons')).map((b) => [b.id, b]));
 
@@ -67,21 +81,25 @@ export async function synchroniser(espace, { magasin = stockage, surProgres = ()
     if (!d?.parcours) continue;
     const P = nettoyer(d.parcours);
     const change = b && (!s || b.maj > s.maj);
-    if (change && contenu(b.parcours) !== contenu(P)) {
+    await recevoirMedias(P);
+    if (change && !memeContenu(b.parcours, P)) {
       // Les deux ont changé : la version d'ailleurs devient une copie, la nôtre garde sa place
-      const copie = { ...structuredClone(P), id: identifiant(10), publication: null, titre: `${P.titre || 'Sans titre'} (autre version, ${quand(d.maj, maintenant)})` };
-      await recevoirMedias(P);
-      await S.ecrire('brouillons', { id: copie.id, parcours: copie, maj: maintenant, cree: maintenant, sync: {} });
-      const c = await S.lire('brouillons', copie.id);
-      ici.set(copie.id, c);
-      bilan.conflits.push(copie.titre);
+      const c = mettreDeCote(P, d.maj, maintenant);
+      await S.ecrire('brouillons', c);
+      if (garderPublication(b.parcours, P)) await S.modifier('brouillons', id, (v) => { if (v) garderPublication(v.parcours, P); return v; });
+      bilan.conflits.push(c.parcours.titre);
       marques.push(b, c);
       continue;
     }
-    // La clé de publication ne doit jamais se perdre : on garde la plus récente
-    if ((b?.parcours.publication?.version || 0) > (P.publication?.version || 0)) P.publication = b.parcours.publication;
-    await recevoirMedias(P);
-    await S.ecrire('brouillons', { ...b, id, parcours: P, maj: change ? b.maj : d.maj, cree: b?.cree || d.maj, sync: { ...b?.sync, [code]: { rev: r.rev, maj: change ? b.maj : d.maj } } });
+    // Notre publication est plus récente : l'autre appareil doit la recevoir
+    const rendre = garderPublication(P, b?.parcours), maj = rendre ? maintenant : change ? b.maj : d.maj;
+    const neuf = { ...b, id, parcours: P, maj, cree: b?.cree || d.maj, sync: { ...b?.sync, [code]: { rev: r.rev, maj } } };
+    let pris = false;
+    // Modifié ici pendant la réception : on n'écrase rien, la prochaine synchro verra que les deux ont changé
+    await S.modifier('brouillons', id, (v) => { pris = v?.maj === b?.maj; return pris ? neuf : null; });
+    if (!pris) continue;
+    if (rendre) marques.push(neuf);
+    if (maj !== b?.maj) bilan.ids.push(id);
     if (!change) bilan.recus++;
   }
   async function recevoirMedias(P) {
@@ -125,8 +143,8 @@ export async function synchroniser(espace, { magasin = stockage, surProgres = ()
     const revs = await espace.ecrire(aEnvoyer.map(({ nom, octets, mime }) => ({ nom, octets, mime })), (i, n) => surProgres(`Envoi ${Math.min(i + 1, n)} sur ${n}…`));
     for (const f of aEnvoyer) {
       if (!f.b) continue;
-      const neuf = (await S.lire('brouillons', f.b.id)) || f.b; // il a pu changer pendant l'envoi
-      await S.ecrire('brouillons', { ...neuf, sync: { ...neuf.sync, [code]: { rev: revs[f.nom], maj: f.b.maj } } });
+      // Il a pu changer, ou être supprimé, pendant l'envoi : on ne touche qu'au repère
+      await S.modifier('brouillons', f.b.id, (v) => v && { ...v, sync: { ...v.sync, [code]: { rev: revs[f.nom], maj: f.b.maj } } });
       bilan.envoyes++;
     }
     if (revs['banque.json']) await S.ecrire('reglages', { cle: `banque.${code}`, valeur: { rev: revs['banque.json'], maj: maintenant } });

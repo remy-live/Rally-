@@ -188,12 +188,11 @@ export const nomFichier = (t, defaut = 'rallye') => String(t || '').normalize('N
 /* Donner un ou plusieurs fichiers : partage du téléphone si possible, sinon téléchargement */
 export async function donnerFichiers(fichiers, titre) {
   if (navigator.canShare?.({ files: fichiers }) && /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent)) {
-    try {
-      await navigator.share({ files: fichiers, title: titre });
-      return true;
-    } catch (e) {
-      if (e?.name === 'AbortError') return false;
-    }
+    const partager = async () => { try { await navigator.share({ files: fichiers, title: titre }); return 'donne'; } catch (e) { return { AbortError: 'non', NotAllowedError: 'appui' }[e?.name] || 'panne'; } };
+    let r = await partager();
+    // Un partage ne s'ouvre que pendant un appui : quand la préparation a été longue, on en demande un nouveau
+    if (r === 'appui') r = (await dialogue({ titre: t('C’est prêt'), boutons: [], corps: (fermer) => bouton(t('Enregistrer ou envoyer'), { icone: 'share-2', classe: 'grand', onclick: async () => fermer(await partager()) }) })) || 'non';
+    if (r === 'donne' || r === 'non') return r === 'donne';
   }
   fichiers.forEach((f, i) => setTimeout(() => telecharger(f, f.name), i * 400));
   return true;

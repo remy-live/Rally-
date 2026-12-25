@@ -19,7 +19,8 @@ function scene({ avancer, classe = '', fermer = () => {} }) {
   d.showModal();
   zone.tabIndex = -1;
   zone.focus(); // sinon la barre d'espace appuie sur le premier bouton
-  d.requestFullscreen?.().catch(() => {});
+  // La page passe en plein écran, puis la boîte est rouverte pour rester devant elle (une boîte de dialogue ne peut pas y passer seule)
+  document.documentElement.requestFullscreen?.().then(() => { if (d.open) { d.close(); d.showModal(); zone.focus(); } }).catch(() => {});
   return { zone, d, finir };
 }
 const signature = (y) => h('p', { class: 'signature' }, h('i', { style: { background: couleur(y.c) } }), y.n);

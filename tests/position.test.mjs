@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { distance, cap, destination, cardinal, arrive, surPlan } from '../src/noyau/position.js';
+import { distance, cap, destination, cardinal, arrive, surPlan, suiteAngle } from '../src/noyau/position.js';
 
 const A = { lat: 49.218067, lon: 2.421895 };
 test('distances et caps', () => {
@@ -11,6 +11,14 @@ test('distances et caps', () => {
   assert.equal(cardinal(359), 'le nord');
   assert.equal(cardinal(-90), 'l’ouest');
   assert.ok(Math.abs(distance({ lat: 48.8566, lon: 2.3522 }, { lat: 45.764, lon: 4.8357 }) - 391500) < 1500);
+});
+test('une aiguille passe le nord par le plus court chemin', () => {
+  assert.equal(suiteAngle(null, 359), 359);
+  assert.equal(suiteAngle(359, 1), 361);
+  assert.equal(suiteAngle(1, 359), -1);
+  assert.equal(suiteAngle(730, 350), 710);
+  let a = null;
+  for (let c = 0; c < 1500; c += 7) { const b = suiteAngle(a, -(c % 360)); if (a != null) assert.ok(Math.abs(b - a) < 8); a = b; }
 });
 test('arrivée : la tolérance suit la précision', () => {
   const cible = { ...A, rayon: 25 };

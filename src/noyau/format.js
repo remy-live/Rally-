@@ -150,6 +150,7 @@ export function versionJoueurs(P) {
   const V = structuredClone(P);
   delete V.corbeille;
   delete V.publication;
+  delete V.retire;
   delete V.securite;
   V.etapes.forEach((e) => { delete e.note; delete e.noteVoix; });
   const utiles = new Set(mediasUtiles(V));

@@ -1,5 +1,5 @@
 /* La page des joueurs : accueil, chargement, départ, partie. */
-import { h, $, icone, bouton, message, dialogue, demander, surveillerErreurs, differer } from '../noyau/dom.js';
+import { h, $, $$, icone, bouton, message, dialogue, demander, surveillerErreurs, differer, identifiant } from '../noyau/dom.js';
 import { t, tn, dp, choisirLangue, langueActive, traduire } from '../noyau/langue.js';
 import { local, effacer, photosDe, proteger, enMemoire } from '../noyau/stockage.js';
 import { lireFragment, navigateurIntegre, estIphone, racine } from '../noyau/liens.js';
@@ -137,21 +137,25 @@ function preparer({ P, medias, source }) {
   const brut = P, essai = source.essai || null, discret = !!(essai || source.v), cleLocale = `partie.${P.id}${discret ? '.essai' : ''}`, garde = local.lire(cleLocale);
   const pub = source.p || source.g ? { id: source.p, cle: source.k, depot: source.d, drive: source.g } : null;
   jeu = {
-    brut, P: traduire(brut, langueActive()), source, pub, essai, discret, demo: !!source.demo, medias, partie: garde?.partie && !(discret && frag.neuf) ? garde.partie : null, onglet: 'etape', quete: null, codeRecu: frag.e || null, direct: null, dernierePosition: null,
+    brut, P: traduire(brut, langueActive()), cle: cleLocale, gardeLe: garde?.date || 0, source, pub, essai, discret, demo: !!source.demo, medias, partie: garde?.partie && !(discret && frag.neuf) ? garde.partie : null, onglet: 'etape', quete: null, codeRecu: frag.e || null, direct: null, dernierePosition: null,
     media: (id) => (id && (medias[id] || null)) || null,
     etatEtape: (id) => M.etatEtape(jeu.partie, id), finie: (id) => M.estFinie(jeu.partie, id), rang: (id) => jeu.partie.ordre.indexOf(id) + 1, chercheur: M.estChercheur,
     ordrePlan: (l) => l.slice().sort((a, b) => ((jeu.partie.etapes[a.id]?.debut || 9e15) - (jeu.partie.etapes[b.id]?.debut || 9e15))), distanceA: (p) => distance(jeu.dernierePosition, p),
-    sauver() { if (jeu?.partie) local.ecrire(cleLocale, { partie: jeu.partie, titre: brut.titre, date: Date.now(), source: { ...source } }) || prevenirMemoire(); },
+    sauver() {
+      if (!jeu?.partie || !mene()) return;
+      jeu.gardeLe = Date.now();
+      local.ecrire(cleLocale, { partie: jeu.partie, titre: brut.titre, date: jeu.gardeLe, source: { ...source } }) || prevenirMemoire();
+    },
     dessiner, entete, terminer, roles: rolesDuMoment, debloquer: arriverA, gagner, codeSecours, evenement, preuve, offrir, allerA, ajuster, quitter: () => { location.hash = ''; }, aller: (o) => { jeu.onglet = o; dessiner(); },
     changerLangue: async (l) => { local.ecrire('langue', l); await choisirLangue(l); jeu.P = traduire(jeu.brut, l); jeu.album && (jeu.album = albumDe(jeu)); jeu.partie ? cadre() : depart(); },
     revoir: () => { jeu.onglet = 'plan'; dessiner(); },
     recommencer: async () => {
       for (const x of (await photosDe(jeu.partie.id).catch(() => [])) || []) await effacer('photos', x.id).catch(() => {});
-      local.ecrire(cleLocale, null);
       jeu.fermer();
+      local.ecrire(cleLocale, null);
       demarrer();
     },
-    fermer() { jeu.garder.vite(); jeu.direct?.fermer(); jeu.lampe?.(); ambiance(null, []); arreterTous(); taire(); clearInterval(jeu.horloge); },
+    fermer() { jeu.garder.vite(); seTaire(); jeu.lampe?.(); clearInterval(jeu.horloge); if (mene()) local.ecrire(`onglet.${cleLocale}`, null); },
   };
   jeu.garder = differer(() => jeu?.sauver(), 150);
   if ((essai && !source.v) || source.demo) jeu.simu = import('./simulateur.js').then((m) => { m.lancerSimulation(jeu); jeu.photoSimulee = m.photoSansCamera; return m; });
@@ -184,8 +188,33 @@ function lancer(choix) {
   evenement('depart');
 }
 
+/* ---------- Plusieurs onglets ---------- */
+/* L'appareil photo du téléphone ouvre chaque QR dans un nouvel onglet. Celui qu'on regarde mène la partie ; les autres se taisent,
+   et reprennent la partie où elle en est quand on revient sur eux. */
+const ONGLET = identifiant(6);
+const mene = () => [null, ONGLET].includes(local.lire(`onglet.${jeu.cle}`));
+const seTaire = () => { jeu.direct?.fermer(); jeu.direct = null; ambiance(null, []); arreterTous(); taire(); };
+function reprendre() {
+  if (!jeu || document.hidden) return;
+  const garde = local.lire(jeu.cle);
+  // La partie a commencé dans un autre onglet pendant que celui-ci montrait l'écran de départ
+  if (!jeu.partie) return void (garde?.partie && !frag.neuf && demarrer());
+  const menait = mene(), avance = garde?.partie && garde.date > jeu.gardeLe;
+  local.ecrire(`onglet.${jeu.cle}`, ONGLET);
+  if (avance) {
+    $$('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true })));
+    Object.assign(jeu, { partie: garde.partie, gardeLe: garde.date, quete: null });
+    jeu.album = albumDe(jeu);
+  }
+  if (avance || !menait) { dessiner(); brancherDirect(); }
+}
+document.addEventListener('visibilitychange', reprendre);
+for (const x of ['focus', 'pageshow']) addEventListener(x, reprendre);
+addEventListener('storage', (e) => { if (jeu?.partie && e.key === `rallye.onglet.${jeu.cle}` && !mene()) seTaire(); });
+
 /* ---------- La partie ---------- */
 function entrer() {
+  local.ecrire(`onglet.${jeu.cle}`, ONGLET);
   jeu.album = albumDe(jeu);
   jeu.lampe = garderAllume();
   menage(local.cles('partie.').map((c) => local.lire(c)?.source?.p).filter(Boolean));
@@ -325,11 +354,13 @@ function recevoirCode(code) {
 /* ---------- Direct : scores envoyés, commandes reçues ---------- */
 async function brancherDirect() {
   const { P } = jeu, moi = jeu;
+  jeu.direct?.fermer();
+  jeu.direct = null;
   if (!jeu.pub || jeu.discret || !(P.options.direct || (P.options.photos === 'organisateur' && P.options.envoi !== 'drive')) || P.fiche.public) return;
   try {
     const m = await import('../services/direct.js');
     const d = await m.ouvrirDirect({ id: P.id, cle: jeu.pub.cle, depuis: Math.floor(Math.max(jeu.partie.debut, Date.now() - 6 * 3600000) / 1000), surMessage: (x) => jeu === moi && recevoirCommande(x) });
-    if (jeu !== moi) return d.fermer();
+    if (jeu !== moi || !mene()) return d.fermer();
     jeu.direct = d;
     evenement('ici');
     jeu.album.vider();
@@ -358,7 +389,7 @@ async function direEtat(quoi) {
 }
 /* Tout ce qui n'a pas pu partir : photos, textes, dernier score */
 function rattraper() {
-  if (!jeu?.partie || navigator.onLine === false) return;
+  if (!jeu?.partie || !mene() || navigator.onLine === false) return;
   jeu.album?.vider();
   renvoyerPreuves();
   if (aRedire) direEtat(aRedire);
@@ -410,7 +441,7 @@ function voter(m) {
 /* ---------- Mise à jour du parcours, heure limite ---------- */
 let verif = 0;
 async function verifierVersion() {
-  if (!jeu?.partie || jeu.partie.fin || !jeu.source.p || Date.now() - verif < 60000) return;
+  if (!jeu?.partie || !mene() || jeu.partie.fin || !jeu.source.p || Date.now() - verif < 60000) return;
   verif = Date.now();
   const moi = jeu, r = await chercherMiseAJour(jeu.source, jeu.brut.version_publiee || 0).catch(() => null);
   if (!r || jeu !== moi) return;

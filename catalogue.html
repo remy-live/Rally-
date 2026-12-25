@@ -10,7 +10,15 @@
 <link rel="apple-touch-icon" href="icones/rallye-180.png">
 <link rel="stylesheet" href="css/commun.css">
 <link rel="stylesheet" href="css/catalogue.css">
-<script type="module" src="src/pages/catalogue.js"></script>
+<script>
+/* Page restée vide : réseau coupé pendant le chargement, ou navigateur trop ancien. Écrit pour être compris de tous les navigateurs. */
+function vide() {
+  var a = document.getElementById('app');
+  if (a && a.getElementsByTagName('noscript').length) a.innerHTML = '<div style="padding:2rem;max-width:36rem;margin:auto"><h1>L’appli ne s’est pas ouverte</h1><p>Vérifiez le réseau, puis réessayez. Si rien ne change, mettez ce téléphone à jour ou essayez avec Chrome.</p><p lang="en">The app did not open. Check your connection and try again. If nothing changes, update your phone or try Chrome.</p><p><button class="btn" onclick="location.reload()">Réessayer · Try again</button></p></div>';
+}
+window.addEventListener('load', function () { setTimeout(vide, 8000); });
+</script>
+<script type="module" src="src/pages/catalogue.js" onerror="vide()"></script>
 </head>
 <body><div id="app"><noscript><p style="padding:2rem">Cette page a besoin de JavaScript.</p></noscript></div></body>
 </html>

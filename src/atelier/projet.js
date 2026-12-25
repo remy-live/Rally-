@@ -1,8 +1,8 @@
 /* Le parcours en cours d'édition : modifier, annuler, rétablir, enregistrer tout seul, gérer les médias. */
-import { lire, lireTout, lireCles, ecrire, effacer, adresseMedia, adresseDe, oublierAdresse } from '../noyau/stockage.js';
+import { lire, lireTout, lireCles, ecrire, modifier, effacer, adresseMedia, adresseDe, oublierAdresse } from '../noyau/stockage.js';
 import { nettoyer, nouveauParcours, mediasUtiles } from '../noyau/format.js';
 import { identifiant, differer } from '../noyau/dom.js';
-import { noterSuppression } from '../services/synchro.js';
+import { noterSuppression, memeContenu, garderPublication, mettreDeCote } from '../services/synchro.js';
 
 const MAX = 80;
 export async function ouvrirProjet(id) {
@@ -18,25 +18,48 @@ export async function creerProjet(P) {
 export const parcoursVide = (reglage) => nouveauParcours(reglage);
 
 function fabriquer(b) {
-  let P = nettoyer(b.parcours), passe = [], futur = [], groupe = null, tGroupe = 0, change = false;
+  let P = nettoyer(b.parcours), maj = b.maj, passe = [], futur = [], groupe = null, tGroupe = 0;
+  let faites = 0, gardees = 0, file = Promise.resolve(); // modifications faites, modifications enregistrées
   const abonnes = new Set(), urls = new Map();
   const dire = (quoi) => abonnes.forEach((f) => f(quoi));
-  const enregistrer = differer(async () => {
+  /* Un enregistrement à la fois. Si le brouillon a changé sans nous (reçu d'un autre appareil, ouvert dans un autre onglet), l'autre version est gardée à part. */
+  const enregistrer = () => (file = file.then(async () => {
+    const n = faites, instant = Math.max(Date.now(), maj + 1); // l'horloge d'un autre appareil peut avancer
+    if (n === gardees) return;
+    let autre = null;
     try {
-      const neuf = (await lire('brouillons', P.id)) || b;
-      P.modifie = Date.now();
-      await ecrire('brouillons', { ...neuf, id: P.id, parcours: P, maj: P.modifie });
-      change = false;
-      dire('enregistre');
-    } catch (e) { console.error(e); dire(e?.name === 'QuotaExceededError' ? 'plein' : 'echec'); }
-  }, 450);
+      await modifier('brouillons', P.id, (v) => {
+        autre = null;
+        if (v && v.maj !== maj) {
+          garderPublication(P, v.parcours);
+          if (!memeContenu(v.parcours, P)) autre = mettreDeCote(v.parcours, v.maj, instant);
+        }
+        P.modifie = instant;
+        return [{ ...(v || b), id: P.id, parcours: P, maj: instant }, autre];
+      });
+    } catch (e) { console.error(e); return void dire(e?.name === 'QuotaExceededError' ? 'plein' : 'echec'); }
+    maj = instant;
+    gardees = n;
+    dire(autre ? 'deux' : 'enregistre');
+  }));
+  const bientot = differer(enregistrer, 450);
   const figer = () => JSON.stringify(P);
-  const noter = () => { change = true; dire('attente'); enregistrer(); };
+  const noter = () => { faites++; dire('attente'); bientot(); };
+  /* L'historique ne touche pas à la publication */
+  const revenir = (de, vers) => {
+    if (!de.length) return;
+    vers.push(figer());
+    const { publication, retire } = P;
+    P = Object.assign(JSON.parse(de.pop()), { publication, retire });
+    groupe = null;
+    noter();
+    dire('tout');
+  };
 
   const projet = {
     get P() { return P; },
     get id() { return P.id; },
-    get change() { return change; },
+    get change() { return faites > gardees; },
     surChange(f) { abonnes.add(f); return () => abonnes.delete(f); },
     /* Toute modification passe par ici. Les frappes dans un même champ (même groupe) s'annulent d'un coup. */
     changer(faire, g = null) {
@@ -53,9 +76,22 @@ function fabriquer(b) {
     noter(faire) { faire(P); noter(); },
     peutAnnuler: () => passe.length > 0,
     peutRetablir: () => futur.length > 0,
-    annuler() { if (!passe.length) return; futur.push(figer()); P = JSON.parse(passe.pop()); groupe = null; noter(); dire('tout'); },
-    retablir() { if (!futur.length) return; passe.push(figer()); P = JSON.parse(futur.pop()); groupe = null; noter(); dire('tout'); },
-    async sauver() { enregistrer.vite(); while (change) await new Promise((ok) => setTimeout(ok, 40)); },
+    annuler: () => revenir(passe, futur),
+    retablir: () => revenir(futur, passe),
+    async sauver() { bientot.annuler(); await enregistrer(); },
+    /* Une version plus récente vient d'arriver d'un autre appareil. Rend false si on est en train d'écrire ici : l'enregistrement gardera les deux. */
+    async recharger() {
+      const v = await lire('brouillons', P.id);
+      if (!v || v.maj === maj || projet.change) return false;
+      P = nettoyer(v.parcours);
+      maj = v.maj;
+      passe = [];
+      futur = [];
+      groupe = null;
+      await projet.precharger();
+      dire('tout');
+      return true;
+    },
     etape: (id) => P.etapes.find((e) => e.id === id) || P.corbeille.find((e) => e.id === id) || null,
     quete: (id) => P.quetes.find((q) => q.id === id) || null,
 
@@ -84,7 +120,7 @@ export async function supprimerProjet(id) {
 /* Copie complète, avec de nouveaux identifiants ; les médias sont partagés, ils ne changent jamais */
 export async function dupliquerProjet(id) {
   const b = await lire('brouillons', id), P = nettoyer(structuredClone(b.parcours));
-  Object.assign(P, { id: identifiant(10), publication: null, titre: `${P.titre || 'Sans titre'} (copie)`, cree: Date.now() });
+  Object.assign(P, { id: identifiant(10), publication: null, retire: 0, titre: `${P.titre || 'Sans titre'} (copie)`, cree: Date.now() });
   return creerProjet(P);
 }
 /* Médias que plus aucun parcours n'utilise : effacés au bout d'un jour, le temps de pouvoir annuler */

@@ -20,13 +20,13 @@ export function depuisB64(b) {
 }
 export const versB64url = (o) => versB64(o).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/* ---------- Compression (absente des vieux navigateurs : on s'en passe) ---------- */
-const peutComprimer = () => typeof CompressionStream !== 'undefined';
+/* ---------- Compression (absente des vieux navigateurs : on lit nous-mêmes, et on écrit sans compresser) ---------- */
+const native = () => typeof CompressionStream !== 'undefined';
 async function passer(octets, flux) {
   return new Uint8Array(await new Response(new Blob([octets]).stream().pipeThrough(flux)).arrayBuffer());
 }
-export const comprimer = (o) => passer(o, new CompressionStream('deflate-raw'));
-export const decomprimer = (o) => passer(o, new DecompressionStream('deflate-raw'));
+export const comprimer = async (o) => (native() ? passer(o, new CompressionStream('deflate-raw')) : (await import('./degonfler.js')).emballer(o));
+export const decomprimer = async (o) => (native() ? passer(o, new DecompressionStream('deflate-raw')) : (await import('./degonfler.js')).degonfler(o));
 
 /* ---------- Chiffrement ---------- */
 export const cleNouvelle = () => versB64url(crypto.getRandomValues(new Uint8Array(16)));
@@ -51,15 +51,10 @@ export async function dechiffrer(octets, cle) {
 /* medias : [{ id, type, mime, nom, donnees: Uint8Array | ArrayBuffer }] */
 export async function empaqueter({ parcours, medias = [], extra }, cle) {
   const liste = medias.map((m) => ({ ...m, donnees: m.donnees instanceof Uint8Array ? m.donnees : new Uint8Array(m.donnees) }));
-  let texte = enc.encode(JSON.stringify({ p: parcours, x: extra, m: liste.map((m) => ({ id: m.id, t: m.type, mime: m.mime, nom: m.nom, n: m.donnees.length })) }));
-  let compresse = 0;
-  if (peutComprimer()) {
-    texte = await comprimer(texte);
-    compresse = 1;
-  }
+  const texte = await comprimer(enc.encode(JSON.stringify({ p: parcours, x: extra, m: liste.map((m) => ({ id: m.id, t: m.type, mime: m.mime, nom: m.nom, n: m.donnees.length })) })));
   const total = 5 + texte.length + liste.reduce((s, m) => s + m.donnees.length, 0);
   const c = new Uint8Array(total);
-  c[0] = compresse;
+  c[0] = 1;
   new DataView(c.buffer).setUint32(1, texte.length);
   c.set(texte, 5);
   let pos = 5 + texte.length;
@@ -86,10 +81,7 @@ export async function depaqueter(octets, cle) {
   }
   const n = new DataView(c.buffer, c.byteOffset, c.byteLength).getUint32(1);
   let texte = c.subarray(5, 5 + n);
-  if (c[0] === 1) {
-    if (!peutComprimer()) throw new Error('navigateur');
-    texte = await decomprimer(texte);
-  }
+  if (c[0] === 1) texte = await decomprimer(texte);
   const j = JSON.parse(dec.decode(texte));
   let pos = 5 + n;
   const medias = (j.m || []).map((m) => {
@@ -102,12 +94,10 @@ export async function depaqueter(octets, cle) {
 
 /* ---------- Petits objets dans un lien ou un QR ---------- */
 export async function compacter(objet) {
-  const t = enc.encode(JSON.stringify(objet));
-  return peutComprimer() ? 'z' + versB64url(await comprimer(t)) : 'j' + versB64url(t);
+  return 'z' + versB64url(await comprimer(enc.encode(JSON.stringify(objet))));
 }
 export async function decompacter(texte) {
-  const o = depuisB64(String(texte).slice(1));
-  return JSON.parse(dec.decode(texte[0] === 'z' ? await decomprimer(o) : o));
+  return JSON.parse(dec.decode(await decomprimer(depuisB64(String(texte).slice(1)))));
 }
 
 /* Messages chiffrés pour le direct (le service relais ne peut pas les lire) */

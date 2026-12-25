@@ -21,7 +21,15 @@
 <link rel="preload" href="polices/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/commun.css">
 <link rel="stylesheet" href="css/jeu.css">
-<script type="module" src="src/jeu/app.js"></script>
+<script>
+/* Page restée vide : réseau coupé pendant le chargement, ou navigateur trop ancien. Écrit pour être compris de tous les navigateurs. */
+function vide() {
+  var a = document.getElementById('app');
+  if (a && a.getElementsByTagName('noscript').length) a.innerHTML = '<div style="padding:2rem;max-width:36rem;margin:auto"><h1>L’appli ne s’est pas ouverte</h1><p>Vérifiez le réseau, puis réessayez. Si rien ne change, mettez ce téléphone à jour ou essayez avec Chrome.</p><p lang="en">The app did not open. Check your connection and try again. If nothing changes, update your phone or try Chrome.</p><p><button class="btn" onclick="location.reload()">Réessayer · Try again</button></p></div>';
+}
+window.addEventListener('load', function () { setTimeout(vide, 8000); });
+</script>
+<script type="module" src="src/jeu/app.js" onerror="vide()"></script>
 <!-- modules -->
 <link rel="modulepreload" href="src/jeu/app.js">
 <link rel="modulepreload" href="config.js">
@@ -42,10 +50,10 @@
 <link rel="modulepreload" href="src/noyau/zoom.js">
 <link rel="modulepreload" href="src/noyau/animations.js">
 <link rel="modulepreload" href="src/noyau/sons.js">
+<link rel="modulepreload" href="src/noyau/liens.js">
 <link rel="modulepreload" href="src/jeu/guide.js">
 <link rel="modulepreload" href="src/noyau/ecran.js">
 <link rel="modulepreload" href="src/noyau/position-aide.js">
-<link rel="modulepreload" href="src/noyau/liens.js">
 <link rel="modulepreload" href="src/noyau/position.js">
 <link rel="modulepreload" href="src/noyau/qr.js">
 <link rel="modulepreload" href="src/quetes/catalogue.js">

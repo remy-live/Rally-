@@ -102,6 +102,8 @@ export function arrive(fix, cible) {
 }
 
 /* ---------- Boussole ---------- */
+/* Le même angle, écrit au plus près du précédent : sans cela, une aiguille animée fait un tour complet chaque fois qu'elle passe le nord */
+export const suiteAngle = (avant, angle) => (avant == null ? angle : avant + ((((angle - avant) % 360) + 540) % 360) - 180);
 export const boussolePossible = () => typeof DeviceOrientationEvent !== 'undefined';
 let boussoleOk = null;
 /* À appeler pendant un appui : iOS affiche alors sa demande d'autorisation */

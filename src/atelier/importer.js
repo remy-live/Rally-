@@ -12,7 +12,7 @@ import { choisirFichiers } from './medias.js';
 /* Un rallye complet (parcours + médias) devient un nouveau brouillon. copie : nouveaux identifiants, pour ne pas écraser l'original */
 export async function adopter({ parcours, medias }, { copie = true, titre } = {}) {
   const P = nettoyer(parcours);
-  if (copie) { P.id = identifiant(10); P.publication = null; P.titre = titre || P.titre; }
+  if (copie) { P.id = identifiant(10); P.publication = null; P.retire = 0; P.titre = titre || P.titre; }
   for (const m of medias) await ecrire('medias', { id: m.id, type: m.type || P.medias[m.id]?.type, mime: m.mime, nom: m.nom, donnees: m.donnees, date: Date.now() });
   return creerProjet(P);
 }
