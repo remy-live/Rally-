@@ -12,6 +12,8 @@ Créer et jouer des rallyes photo, des chasses au trésor et des parcours d'éni
 
 La mise en service est décrite pas à pas dans [MISE-EN-ROUTE.md](MISE-EN-ROUTE.md).
 
+Pour jouer : iPhone ou iPad sous iOS 15.4 ou plus récent, Android avec Chrome, Firefox ou Samsung Internet à jour.
+
 ## Travailler sur le code
 
 Modules JavaScript, sans framework ni compilation. Node 18 ou plus récent, aucune dépendance à installer.

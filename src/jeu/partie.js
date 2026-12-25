@@ -259,8 +259,9 @@ export function resultat(P, partie) {
 export function minutesRestantes(P, partie, maintenant = new Date()) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(P.options.heureLimite || '');
   if (!m || partie?.fin) return null;
-  const fin = new Date(partie?.debut || maintenant);
+  const debut = new Date(partie?.debut || maintenant), fin = new Date(debut);
   fin.setHours(+m[1], +m[2], 0, 0);
+  if (debut - fin > 12 * 3600000) fin.setDate(fin.getDate() + 1); // une fête du soir peut finir après minuit
   const r = Math.round((fin - maintenant) / 60000);
   return Math.abs(r) > 12 * 60 ? null : r;
 }

@@ -20,6 +20,8 @@ Sur l'iPhone, ouvrez l'Atelier dans Safari, puis **Partager**, « Sur l'écran d
 
 **Un autre appareil** : sur l'ordinateur, **Compte**, « Connecter un autre appareil ». Sur le téléphone, « J'ai déjà un appareil connecté », et scannez le QR. Vos rallyes arrivent avec leurs photos.
 
+Les changements partent moins d'une minute après la dernière modification, et arrivent quand on ouvre l'Atelier ou qu'on y revient. Si le même rallye a changé sur deux appareils à la fois, l'Atelier garde les deux versions.
+
 Le jeton est créé pour un an. Quand il expire, l'Atelier le dit : créez-en un nouveau de la même façon. Les rallyes déjà publiés continuent de marcher.
 
 ## 3. Google Drive pour la synchronisation (facultatif)
@@ -68,6 +70,7 @@ Le jour J, gardez la fiche organisateur imprimée : elle contient toutes les ré
 | Une énigme est fausse en pleine partie | La corriger, republier. Les téléphones se mettent à jour seuls en gardant les points ; rescanner le départ accélère les choses. |
 | Le GPS dit « trop loin » sur place | S'éloigner des murs. Après deux échecs, l'appli propose le code de secours de l'étape. |
 | Un QR est arraché | Le mot imprimé dessous, ou le code de secours. |
+| Chaque QR lu avec l'appareil photo ouvre un nouvel onglet | C'est normal. La partie suit dans l'onglet qu'on regarde ; le lecteur de QR de la page évite les onglets en trop. |
 | Un téléphone est à plat | Sur ce téléphone : Aide, « Continuer sur un autre téléphone ». S'il est déjà éteint : démarrer une partie ailleurs, puis Aide, « Espace organisateur », pour aller à la bonne étape et rendre les points. |
 | Le direct est coupé | L'écran de fin affiche un QR de résultat à scanner depuis le tableau de bord. |
 

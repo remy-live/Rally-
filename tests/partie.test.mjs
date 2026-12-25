@@ -170,6 +170,10 @@ test('heure limite', () => {
   const d = new Date(2026, 5, 6, 16, 10);
   assert.equal(J.minutesRestantes(P, { debut: +new Date(2026, 5, 6, 15, 0) }, d), 20);
   assert.equal(J.minutesRestantes(P, { debut: +new Date(2026, 5, 6, 15, 0) }, new Date(2026, 5, 6, 16, 45)), -15);
+  // Partis après l'heure ; puis une fête du soir qui finit après minuit
+  assert.equal(J.minutesRestantes(P, { debut: +new Date(2026, 5, 6, 16, 40) }, new Date(2026, 5, 6, 16, 45)), -15);
+  P.options.heureLimite = '00:30';
+  assert.equal(J.minutesRestantes(P, { debut: +new Date(2026, 5, 6, 21, 0) }, new Date(2026, 5, 7, 0, 20)), 10);
   P.options.heureLimite = '';
   assert.equal(J.minutesRestantes(P, {}, d), null);
 });
