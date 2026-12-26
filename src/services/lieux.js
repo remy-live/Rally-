@@ -1,14 +1,24 @@
-/* Trouver un lieu : recherche d'adresse (Photon) et lieux connus autour d'un point (Wikipédia). Repris d'À bicyclette. */
+/* Trouver un lieu : recherche d'adresse (Photon, et le service de l'IGN en secours) et lieux connus autour d'un point (Wikipédia). Repris d'À bicyclette. */
 const attendre = (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 const json = (u, ms = 9000) => fetch(u, { signal: attendre(ms), referrerPolicy: 'strict-origin-when-cross-origin' }).then((r) => { if (!r.ok) throw new Error(`lieux ${r.status}`); return r.json(); });
 
-export async function chercher(texte, pres) {
-  const d = await json(`https://photon.komoot.io/api/?q=${encodeURIComponent(texte)}&limit=6&lang=fr${pres ? `&lat=${pres.lat}&lon=${pres.lon}` : ''}`);
+const GEOPF = 'https://data.geopf.fr/geocodage', un = (x) => (Array.isArray(x) ? x[0] : x) || '';
+export const chercher = (texte, pres) => parPhoton(texte, pres).catch((e) => { console.warn('Photon', e); return parIgn(texte, pres); });
+/* France seulement, mais solide : adresses, communes et lieux connus */
+async function parIgn(texte, pres) {
+  const d = await json(`${GEOPF}/search?q=${encodeURIComponent(texte)}&index=address,poi&limit=8${pres ? `&lat=${pres.lat.toFixed(4)}&lon=${pres.lon.toFixed(4)}` : ''}`);
+  return (d.features || []).map(({ properties: p, geometry: g }) => ({ nom: un(p.name) || un(p.toponym) || p.label || '', detail: [un(p.postcode), un(p.city)].filter(Boolean).join(' '), lat: g.coordinates[1], lon: g.coordinates[0], score: p.score || 0, commune: p.type === 'municipality' })).filter((x) => x.nom).sort((a, b) => b.commune - a.commune || b.score - a.score).slice(0, 6);
+}
+async function parPhoton(texte, pres) {
+  const d = await json(`https://photon.komoot.io/api/?q=${encodeURIComponent(texte)}&limit=6&lang=fr${pres ? `&lat=${pres.lat}&lon=${pres.lon}` : ''}`, 6000);
   return (d.features || []).map(({ properties: p, geometry: g }) => ({ nom: p.name || [p.housenumber, p.street].filter(Boolean).join(' '), detail: [p.name && [p.housenumber, p.street].filter(Boolean).join(' '), [p.postcode, p.city || p.town || p.village].filter(Boolean).join(' '), p.country !== 'France' && p.country].filter(Boolean).join(', '), lat: g.coordinates[1], lon: g.coordinates[0], etendue: p.extent })).filter((x) => x.nom);
 }
 /* Le nom de la commune et de la rue d'un point */
 export async function situer({ lat, lon }) {
-  const p = (await json(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=fr`)).features?.[0]?.properties;
+  const p = await json(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=fr`, 6000).then((r) => r.features?.[0]?.properties).catch(async () => {
+    const x = (await json(`${GEOPF}/reverse?lat=${lat}&lon=${lon}&index=address&limit=1`)).features?.[0]?.properties;
+    return x && { street: x.street || x.name, housenumber: x.housenumber, city: x.city };
+  });
   return p ? { nom: p.name || '', rue: [p.housenumber, p.street].filter(Boolean).join(' '), ville: p.city || p.town || p.village || p.locality || '' } : null;
 }
 /* Monuments et lieux connus autour d'un point, avec leur page */

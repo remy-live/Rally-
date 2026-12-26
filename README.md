@@ -49,7 +49,7 @@ Ajouter une épreuve : un fichier dans `src/epreuves`, une ligne dans `src/epreu
 - **La position** des joueurs ne quitte pas leur téléphone, sauf si le créateur a activé « Voir les équipes sur la carte » et que l'équipe accepte au départ. Elle part alors chiffrée, au plus toutes les 45 secondes ; le relais a l'ordre de ne pas la garder, le tableau de bord ne l'enregistre pas, et le point s'efface à la fin. Impossible dans un rallye public.
 - **Le chemin parcouru** et l'endroit où une photo a été prise restent toujours dans le téléphone, l'album en PDF aussi.
 - **Une photo libre** (le bouton appareil photo de la carte) ne part chez l'organisateur que si l'équipe le demande.
-- **« Proposer un rallye »** envoie le point de départ choisi à Overpass, Wikipédia et Photon.
+- **« Proposer un rallye »** envoie le point de départ choisi à Overpass, Wikipédia, Photon ou l'IGN.
 - **Le tracé à suivre** : l'Atelier envoie la position des étapes au service d'itinéraires, seulement quand le créateur demande « Par les chemins ».
 - **Les photos** restent dans le téléphone en classe et dans les rallyes publics. Pour une fête, elles vont à l'organisateur, chiffrées.
 - **Le direct** passe par [ntfy.sh](https://ntfy.sh), qui ne voit que des messages chiffrés.
@@ -57,7 +57,7 @@ Ajouter une épreuve : un fichier dans `src/epreuves`, une ligne dans `src/epreu
 
 ## Services et licences
 
-Fond de carte [OpenFreeMap](https://openfreemap.org), données © contributeurs OpenStreetMap ; recherche de lieux [Photon](https://photon.komoot.io) ; itinéraires à pied [FOSSGIS](https://routing.openstreetmap.de), sinon [BRouter](https://brouter.de) ; lieux à visiter Overpass ([overpass-api.de](https://overpass-api.de), [private.coffee](https://overpass.private.coffee), [kumi.systems](https://overpass.kumi.systems)) ; lieux connus et textes Wikipédia (CC BY-SA) ; traduction [MyMemory](https://mymemory.translated.net).
+Fond de carte [OpenFreeMap](https://openfreemap.org), données © contributeurs OpenStreetMap ; recherche de lieux [Photon](https://photon.komoot.io), sinon [Géoplateforme](https://geoservices.ign.fr) de l'IGN ; itinéraires à pied [FOSSGIS](https://routing.openstreetmap.de), sinon [BRouter](https://brouter.de) ; lieux à visiter Overpass ([overpass-api.de](https://overpass-api.de), [private.coffee](https://overpass.private.coffee), [kumi.systems](https://overpass.kumi.systems)) ; lieux connus et textes Wikipédia (CC BY-SA) ; traduction [MyMemory](https://mymemory.translated.net).
 
 [MapLibre GL JS](https://maplibre.org) (BSD), [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), icônes [Lucide](https://lucide.dev) (ISC), polices Barlow, Fredoka, Playfair Display, Patrick Hand, Pirata One, Creepster, Rye, Bangers, VT323 et Oxanium (OFL), Mountains of Christmas (Apache 2.0). Les licences accompagnent les fichiers dans `lib` et `polices`.
 
