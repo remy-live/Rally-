@@ -7,7 +7,7 @@ export const chercher = (texte, pres) => parPhoton(texte, pres).catch((e) => { c
 /* France seulement, mais solide : adresses, communes et lieux connus */
 async function parIgn(texte, pres) {
   const d = await json(`${GEOPF}/search?q=${encodeURIComponent(texte)}&index=address,poi&limit=8${pres ? `&lat=${pres.lat.toFixed(4)}&lon=${pres.lon.toFixed(4)}` : ''}`);
-  return (d.features || []).map(({ properties: p, geometry: g }) => ({ nom: un(p.name) || un(p.toponym) || p.label || '', detail: [un(p.postcode), un(p.city)].filter(Boolean).join(' '), lat: g.coordinates[1], lon: g.coordinates[0], score: p.score || 0, commune: p.type === 'municipality' })).filter((x) => x.nom).sort((a, b) => b.commune - a.commune || b.score - a.score).slice(0, 6);
+  return (d.features || []).map(({ properties: p, geometry: g }) => ({ nom: un(p.name) || un(p.toponym) || p.label || '', detail: p.type === 'municipality' ? [un(p.postcode), (p.context || '').split(', ')[1]].filter(Boolean).join(', ') : [un(p.postcode), un(p.city)].filter(Boolean).join(' '), lat: g.coordinates[1], lon: g.coordinates[0], score: p.score || 0, commune: p.type === 'municipality' })).filter((x) => x.nom).sort((a, b) => b.commune - a.commune || b.score - a.score).slice(0, 6);
 }
 async function parPhoton(texte, pres) {
   const d = await json(`https://photon.komoot.io/api/?q=${encodeURIComponent(texte)}&limit=6&lang=fr${pres ? `&lat=${pres.lat}&lon=${pres.lon}` : ''}`, 6000);

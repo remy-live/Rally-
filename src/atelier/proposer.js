@@ -18,7 +18,7 @@ const chiffre = (e) => (e ? { choix: 'Question', libre: 'Question', ordre: 'À r
 /* centre : où ouvrir la carte. Rend le parcours prêt à enregistrer, ou null. */
 export function proposerRallye({ centre = dernierePosition() } = {}) {
   let carte = null, L = null, repere = null, marques = [], fini = false, tour = 0;
-  const V = { depart: null, duree: 60, publicVise: 'famille', style: 'melange', graine: 1 + Math.floor(Math.random() * 9999), lieux: null, choisis: [], chemins: null, idees: [], exclus: [], secours: false };
+  const V = { depart: null, duree: 60, publicVise: 'famille', style: 'melange', graine: 1 + Math.floor(Math.random() * 9999), lieux: null, choisis: [], chemins: null, idees: [], exclus: [], secours: false, sansCarte: false };
   const promesse = dialogue({
     titre: 'Proposer un rallye', large: true, classe: 'proposer', boutons: [],
     corps: (fermer) => {
@@ -30,7 +30,7 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
         V.choisis = [];
         tracer();
         const b = bouton('Proposer un parcours', { icone: 'wand-sparkles', classe: 'grand', onclick: () => calculer() });
-        panneau.replaceChildren(h('p', { class: ['proposer-depart', !V.depart && 'manque'] }, icone('map-pin', 20), h('span', V.depart ? 'Départ choisi. Touchez la carte pour le déplacer.' : 'D’abord le départ : cherchez une commune, ou touchez la carte.')),
+        panneau.replaceChildren(h('p', { class: ['proposer-depart', !V.depart && 'manque'] }, icone('map-pin', 20), h('span', V.depart ? V.sansCarte ? 'Départ choisi. Cherchez ailleurs pour le changer.' : 'Départ choisi. Touchez la carte pour le déplacer.' : V.sansCarte ? 'D’abord le départ : cherchez une commune.' : 'D’abord le départ : cherchez une commune, ou touchez la carte.')),
           segments('Durée', 'duree', DUREES.map((d) => [d, d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ` ${d % 60}` : ''}`])), segments('Pour qui ?', 'publicVise', Object.entries(PUBLICS).map(([k, p]) => [k, p.nom])), segments('Quel genre ?', 'style', Object.entries(STYLES).map(([k, s]) => [k, s.nom])), h('div', { class: 'proposer-pied' }, b));
         b.disabled = !V.depart;
       };
@@ -114,7 +114,7 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
         // Vieil ordinateur sans carte graphique, ou carte bloquée : la recherche et le calcul marchent quand même
         console.warn(e);
         if (fini) return;
-        carte = null;
+        carte = null; V.sansCarte = true; if (!V.depart) reglages();
         const sans = { getCenter: () => ({ lat: centre?.lat ?? 46.6, lng: centre?.lon ?? 2.5 }), flyTo() {}, fitBounds() {} };
         zone.replaceChildren(h('div', { class: 'carte-haut' }, champRecherche(sans, partir), bouton('', { icone: 'focus', classe: 'rond secondaire', titre: 'Partir d’où je suis', onclick: async (ev) => { const f = await maPosition(sans, ev.currentTarget); if (f && !fini) partir(f); } })), h('p', { class: 'vide' }, h('br'), 'La carte ne s’affiche pas sur cet appareil. Cherchez une commune : la proposition marche quand même.'));
       });
