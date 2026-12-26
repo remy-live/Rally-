@@ -143,3 +143,7 @@ svg.qr { width: 100%; height: auto; display: block; border-radius: 8px; }
 
 /* Un encadré : information, avertissement, consigne */
 .note { display: flex; gap: .65rem; align-items: flex-start; margin: 0; padding: .75rem .9rem; border-radius: var(--r2); background: var(--surface2); font-weight: 600; line-height: 1.4; text-align: left; } .note > .ico { color: var(--accent); margin-top: .1em; } .note > .btn { margin-left: auto; }
+/* L'album */
+dialog.album-vue { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #2b3438; color: #fff; } dialog.album-vue[open] { display: grid; grid-template-rows: auto 1fr auto; }
+.album-vue header { display: flex; justify-content: space-between; align-items: center; padding: calc(.5rem + var(--haut)) .6rem .5rem 1rem; } .album-vue header .btn { color: #fff; } .album-vue footer { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; padding: .7rem 1rem calc(.8rem + var(--bas)); background: #1d2528; } .album-vue footer .secondaire { background: #ffffff1f; color: #fff; border-color: transparent; }
+.album-pages { overflow: auto; overscroll-behavior: contain; padding: .4rem .8rem 1.4rem; display: grid; gap: .9rem; align-content: start; justify-items: center; } .album-pages img { width: 100%; max-width: 620px; height: auto; box-shadow: 0 3px 16px rgba(0, 0, 0, .45); background: #fff; } .album-etat { min-height: 60dvh; display: grid; place-items: center; align-content: center; gap: .6rem; font-weight: 600; }

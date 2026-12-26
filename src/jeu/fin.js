@@ -14,6 +14,7 @@ import { imageSouvenir } from './souvenir.js';
 import { boutonLire, boutonSon } from './medias.js';
 import { photoDe, solutionDe } from './etape.js';
 import { blocPromenade } from './promenade.js';
+import { surprisesTrouvees } from './surprises.js';
 import * as M from './partie.js';
 
 /* ---------- L'énigme finale ---------- */
@@ -51,7 +52,7 @@ export function ecranFin(jeu, zone) {
       h('p', { class: 'surtitre' }, partie.equipe.nom || t('Votre titre')), h('h1', t(rang)),
       P.options.points && x.points !== false && h('p', { class: 'fin-points' }, b.total, h('small', ` ${tn(b.total, 'point', 'points')}`)),
       P.options.points && x.points !== false && h('p', { class: 'aide' }, b.quetes || b.ajustements ? t('{n} sur {max} pour le parcours, {q} de bonus', { n: b.etapes + b.finale, max: b.max, q: b.quetes + b.ajustements }) : t('sur {max} possibles', { max: b.max })),
-      h('ul', { class: 'fin-detail' }, h('li', h('b', `${b.faites}/${partie.ordre.length}`), tn(b.faites, 'étape', 'étapes')), P.quetes.length > 0 && h('li', h('b', b.quetesFaites), tn(b.quetesFaites, 'quête', 'quêtes')), h('li', h('b', b.erreurs), tn(b.erreurs, 'erreur', 'erreurs')), h('li', h('b', b.indices), tn(b.indices, 'indice', 'indices')), h('li', h('b', dureeTexte(b.duree)), t('de promenade')))),
+      h('ul', { class: 'fin-detail' }, h('li', h('b', `${b.faites}/${partie.ordre.length}`), tn(b.faites, 'étape', 'étapes')), P.quetes.length > 0 && h('li', h('b', b.quetesFaites), tn(b.quetesFaites, 'quête', 'quêtes')), surprisesTrouvees(jeu).length > 0 && h('li', h('b', surprisesTrouvees(jeu).length), tn(surprisesTrouvees(jeu).length, 'surprise', 'surprises')), h('li', h('b', b.erreurs), tn(b.erreurs, 'erreur', 'erreurs')), h('li', h('b', b.indices), tn(b.indices, 'indice', 'indices')), h('li', h('b', dureeTexte(b.duree)), t('de promenade')))),
     texte: (x) => (x.titre || x.texte || x.media) && h('section', { class: 'fin-bloc' }, x.titre && h('h2', x.titre), mediaFin(jeu, x), x.texte && [boutonLire(x.texte), texteRiche(x.texte)]),
     tresor: (x) => {
       const zoneTresor = h('div'), bt = bouton(x.bouton || t('Ouvrir le trésor'), { icone: 'gift', classe: 'grand vif', onclick: () => { bt.remove(); jingle('recompense'); zoneTresor.append(animation(x.animation || 'coffre', x.texte), x.code ? h('p', { class: 'tresor-code' }, x.code) : ''); } });
@@ -72,7 +73,7 @@ export function ecranFin(jeu, zone) {
         fichier = new File([blob], `${nomFichier(P.titre)}.jpg`, { type: 'image/jpeg' });
         cadre.replaceChildren(h('img', { src: URL.createObjectURL(blob), alt: t('Image souvenir') }));
       }).catch((e) => { console.error(e); cadre.replaceChildren(h('p', { class: 'aide' }, t('L’image n’a pas pu être fabriquée.'))); });
-      return h('section', { class: 'fin-bloc' }, h('h2', x.titre || t('Le souvenir')), cadre, h('div', { class: 'rang' }, bouton(t('Partager l’image'), { icone: 'share-2', onclick: () => fichier && donnerFichiers([fichier], P.titre) }), x.diplome !== false && bouton(t('Diplôme à imprimer'), { icone: 'printer', classe: 'secondaire', onclick: () => diplome(jeu, b, rang) })));
+      return h('section', { class: 'fin-bloc' }, h('h2', x.titre || t('Le souvenir')), cadre, h('div', { class: 'rang' }, bouton(t('Partager l’image'), { icone: 'share-2', onclick: () => fichier && donnerFichiers([fichier], P.titre) }), boutonAlbum(jeu, 'secondaire'), x.diplome !== false && bouton(t('Diplôme à imprimer'), { icone: 'printer', classe: 'secondaire', onclick: () => diplome(jeu, b, rang) })));
     },
     defi: (x) => jeu.pub && h('section', { class: 'fin-bloc defi' }, h('h2', x.titre || t('Fais mieux que moi')), h('p', x.texte || t('Envoyez le rallye à un ami, avec votre score à battre.')), bouton(t('Lancer le défi'), { icone: 'send', onclick: () => partagerLien(lienJouer(jeu.pub, { b: `${b.total}~${partie.equipe.nom || ''}` }), { titre: P.titre, texte: t('J’ai fait {n} points au rallye « {titre} ». Fais mieux !', { n: b.total, titre: P.titre }) }) })),
     lien: (x) => { const u = lienSur(x.url); return u && h('section', { class: 'fin-bloc' }, x.titre && h('h2', x.titre), x.texte && texteRiche(x.texte), h('a', { class: 'btn secondaire', href: u, target: '_blank', rel: 'noopener' }, icone('external-link', 20), h('span', x.bouton || t('Continuer')))); },
@@ -81,8 +82,10 @@ export function ecranFin(jeu, zone) {
   const orga = P.options.equipes !== 'aucune' && !jeu.demo && !P.fiche.public && pourOrganisateur(jeu);
   l.forEach((x, i) => { const el = blocs[x.type]?.(x); if (el) zone.append(el); if (i === 0 && orga) zone.append(orga); });
   if (!l.length && orga) zone.append(orga);
-  zone.append(h('div', { class: 'pile fin-pied' }, bouton(t('Revoir mes étapes'), { icone: 'list-ordered', classe: 'secondaire', onclick: () => jeu.revoir() }), bouton(t('Rejouer'), { icone: 'rotate-ccw', classe: 'discret', onclick: async () => { if (await confirmer(t('Cette partie sera effacée, avec ses photos.'), { titre: t('Rejouer'), ok: t('Rejouer'), non: t('Annuler') })) jeu.recommencer(); } })));
+  zone.append(h('div', { class: 'pile fin-pied' }, !l.some((x) => x.type === 'souvenir') && boutonAlbum(jeu, 'secondaire'), bouton(t('Revoir mes étapes'), { icone: 'list-ordered', classe: 'secondaire', onclick: () => jeu.revoir() }), bouton(t('Rejouer'), { icone: 'rotate-ccw', classe: 'discret', onclick: async () => { if (await confirmer(t('Cette partie sera effacée, avec ses photos.'), { titre: t('Rejouer'), ok: t('Rejouer'), non: t('Annuler') })) jeu.recommencer(); } })));
 }
+/* L'album ne se charge que si on le demande */
+const boutonAlbum = (jeu, classe) => bouton(t('Notre album'), { icone: 'book-open', classe, onclick: (e) => { const b = e.currentTarget; b.disabled = true; import('./album.js').then((m) => m.albumEquipe(jeu)).catch((x) => { console.error(x); message(t('L’album n’a pas pu être fabriqué.'), { type: 'erreur' }); }).finally(() => { b.disabled = false; }); } });
 function mediaFin(jeu, x) {
   const src = x.media && jeu.media(x.media), mime = jeu.P.medias[x.media]?.mime || '';
   if (!src) return null;

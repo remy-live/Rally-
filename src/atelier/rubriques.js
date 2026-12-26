@@ -73,7 +73,7 @@ export function rubriqueQuetes(A) {
 /* ---------- Écran de fin ---------- */
 const BLOCS = {
   score: ['trophy', 'Score', 'Points, titre obtenu, carton poinçonné'], texte: ['message-circle', 'Mot de la fin', 'Un texte, une image, un son ou une vidéo'], tresor: ['gift', 'Trésor', 'Un code de cadenas, ou l’endroit où il est caché'],
-  explications: ['book-open', 'Réponses et explications', 'Pour chaque étape : la réponse et le fin mot de l’histoire'], promenade: ['route', 'Promenade', 'La carte du chemin parcouru, la distance et les photos là où elles ont été prises'], souvenir: ['image', 'Souvenir', 'Une image à partager, un diplôme à imprimer'], defi: ['send', 'Défi', '« Fais mieux que moi », avec le score à battre'], lien: ['external-link', 'Suite', 'Un bouton vers un site ou un autre rallye'],
+  explications: ['book-open', 'Réponses et explications', 'Pour chaque étape : la réponse et le fin mot de l’histoire'], promenade: ['route', 'Promenade', 'La carte du chemin parcouru, la distance et les photos là où elles ont été prises'], souvenir: ['image', 'Souvenir', 'Une image à partager, un album en PDF, un diplôme à imprimer'], defi: ['send', 'Défi', '« Fais mieux que moi », avec le score à battre'], lien: ['external-link', 'Suite', 'Un bouton vers un site ou un autre rallye'],
 };
 export function rubriqueFin(A) {
   const { projet } = A, zone = h('div', { class: 'rubrique' });
