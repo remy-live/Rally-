@@ -55,6 +55,8 @@ L'appli a été essayée sur des navigateurs d'ordinateur qui imitent un télép
 
 - [ ] La position se mesure en extérieur, et les étapes se débloquent sur place.
 - [ ] La carte suit la marche, le chemin parcouru se dessine, et le tracé suit bien les vrais passages.
+- [ ] Un rallye **proposé** a été fait à pied en entier : chaque étape existe, se voit, et porte la mention « C'est vérifié ».
+- [ ] Si « Voir les équipes sur la carte » est activé : les participants sont prévenus. Avec des élèves, la direction est d'accord et les familles sont informées.
 - [ ] La photo se prend depuis la page, sur iPhone et sur Android.
 - [ ] Le lien s'ouvre depuis WhatsApp et Messages, et le QR depuis l'appareil photo.
 - [ ] Une photo prise sur un téléphone arrive au tableau de bord.
@@ -73,6 +75,8 @@ Le jour J, gardez la fiche organisateur imprimée : elle contient toutes les ré
 | Un QR est arraché | Le mot imprimé dessous, ou le code de secours. |
 | Chaque QR lu avec l'appareil photo ouvre un nouvel onglet | C'est normal. La partie suit dans l'onglet qu'on regarde ; le lecteur de QR de la page évite les onglets en trop. |
 | Un téléphone est à plat | Sur ce téléphone : Aide, « Continuer sur un autre téléphone ». S'il est déjà éteint : démarrer une partie ailleurs, puis Aide, « Espace organisateur », pour aller à la bonne étape et rendre les points. |
+| « Proposer un rallye » trouve peu de lieux | Les serveurs d'OpenStreetMap sont parfois débordés : réessayer plus tard, ou partir du centre d'un bourg. |
+| Une équipe n'est pas sur la carte | Elle a refusé, son écran est éteint, ou elle n'a pas bougé. Le téléphone n'envoie sa position qu'écran allumé. |
 | Le direct est coupé | L'écran de fin affiche un QR de résultat à scanner depuis le tableau de bord. |
 
 ## 7. Ajouter ses musiques

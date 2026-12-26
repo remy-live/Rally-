@@ -77,7 +77,7 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
         const changer = (x) => { V.exclus.push(x.id); V.graine++; calculer({ fixes: V.choisis.filter((y) => y !== x) }); };
         const garder = bouton('Garder ce parcours', { icone: 'check', classe: 'grand', onclick: async () => { garder.disabled = true; garder.lastChild.textContent = 'Je prépare les étapes…'; try { fermer(await fabriquer()); } catch (e) { console.error(e); garder.disabled = false; garder.lastChild.textContent = 'Garder ce parcours'; message('Ça n’a pas marché. Réessayez.', { type: 'erreur' }); } } });
         panneau.replaceChildren(...[
-          h('p', { class: 'proposer-total' }, h('b', `${V.choisis.length} étapes`), h('span', distanceTexte(m)), h('span', `environ ${dureeTexte(Math.round(minutes / 5) * 300000)}`)),
+          h('p', { class: 'proposer-total' }, h('b', `${V.choisis.length} étapes`), h('span', distanceTexte(m)), h('span', `environ ${dureeTexte(Math.round(minutes / 5) * 300000).replace(/ 00$/, '')}`)),
           V.choisis.length < voulu && h('p', { class: 'aide' }, 'Il n’y a pas plus de lieux connus par ici. Vous pourrez en ajouter sur place.'),
           V.secours && h('p', { class: 'aide' }, 'L’annuaire détaillé des lieux ne répond pas : je me suis servi de la carte et de Wikipédia. Il y en a peut-être d’autres, plus discrets.'),
           !V.chemins && h('p', { class: 'aide' }, 'Le service d’itinéraires ne répond pas : la distance est estimée, et il n’y aura pas de tracé.'),
@@ -110,7 +110,14 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
         const moi = bouton('', { icone: 'focus', classe: 'rond secondaire', titre: 'Partir d’où je suis', onclick: async (e) => { const f = await maPosition(carte, e.currentTarget); if (f && !fini) partir(f); } });
         zone.append(h('div', { class: 'carte-haut' }, champRecherche(carte, partir), moi));
         tracer();
-      })().catch((e) => { console.warn(e); if (!fini) panneau.replaceChildren(h('p', { class: 'note' }, icone('wifi-off', 20), 'La carte ne se charge pas : il faut du réseau pour proposer un rallye.')); });
+      })().catch((e) => {
+        // Vieil ordinateur sans carte graphique, ou carte bloquée : la recherche et le calcul marchent quand même
+        console.warn(e);
+        if (fini) return;
+        carte = null;
+        const sans = { getCenter: () => ({ lat: centre?.lat ?? 46.6, lng: centre?.lon ?? 2.5 }), flyTo() {}, fitBounds() {} };
+        zone.replaceChildren(h('div', { class: 'carte-haut' }, champRecherche(sans, partir), bouton('', { icone: 'focus', classe: 'rond secondaire', titre: 'Partir d’où je suis', onclick: async (ev) => { const f = await maPosition(sans, ev.currentTarget); if (f && !fini) partir(f); } })), h('p', { class: 'vide' }, h('br'), 'La carte ne s’affiche pas sur cet appareil. Cherchez une commune : la proposition marche quand même.'));
+      });
       reglages();
       return h('div', { class: 'proposer-corps' }, zone, panneau);
     },

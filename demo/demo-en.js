@@ -32,6 +32,9 @@ export const anglais = {
   'q.mot.nom': 'The hidden word', 'q.mot.consigne': 'Each stop gives you a letter. Use five of them to make a word that lions and gate posts are carved from.', 'q.mot.mot': 'STONE',
   'q.calembour.nom': 'The imaginary shop', 'q.calembour.consigne': 'Come up with a name for a gardening shop, using a play on words.',
 
+  's.platane.nom': 'Buffon’s plane tree', 's.platane.texte': 'This one is not made up. The oriental plane was planted in 1785, when Buffon ran the garden. It lived through the French Revolution.',
+  's.robinier.nom': 'Robin’s locust tree', 's.robinier.texte': 'Jean Robin, the king’s gardener, received this tree from America around 1601. His son planted an offshoot here in 1636. The botanist Linnaeus named it after them: Robinia.',
+
   'f.enigme.titre': 'The gardener’s box', 'f.enigme': 'The box is there, under the bench. All you need is the code.',
   'f.b2.titre': 'The box opens', 'f.b2.texte': 'Inside, a packet of seeds and a note: “The real treasure is the walk.”',
   'f.b5.titre': 'Your turn', 'f.b5.texte': 'Create your own trail in the Workshop, with your photos and your puzzles (the Workshop is in French).', 'f.b5.bouton': 'Open the Workshop',

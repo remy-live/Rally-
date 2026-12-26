@@ -62,6 +62,11 @@ export async function demonstration() {
     { id: 'mot', type: 'lettres', nom: 'Le mot caché', consigne: 'Chaque étape donne une lettre. Avec cinq d’entre elles, formez un mot qui brûle encore un peu.', bonus: 8, apres: 'grille', mot: 'TISON' },
     { id: 'calembour', type: 'calembour', nom: 'La boutique imaginaire', consigne: 'Inventez le nom d’une boutique de jardinage, en jouant sur les mots.', bonus: 6, photo: false, validation: 'honneur', apres: 'lion' },
   ];
+  // De vrais arbres du jardin, au bord du chemin
+  P.surprises = [
+    { id: 'platane', nom: 'Le platane de Buffon', texte: 'Lui n’a rien d’inventé. Ce platane d’Orient a été planté en 1785, quand Buffon dirigeait le jardin. Il a vu passer la Révolution.', position: ici(48.8440833, 2.3575737, 30), image: null, son: null, lien: '', visible: false },
+    { id: 'robinier', nom: 'Le robinier de Robin', texte: 'Le jardinier du roi, Jean Robin, a reçu cet arbre d’Amérique vers 1601. Son fils en a planté un rejet ici, en 1636. Le botaniste Linné lui a donné leur nom : robinier.', position: ici(48.8423439, 2.3591588, 30), image: null, son: null, lien: '', visible: true },
+  ];
   P.fin = {
     enigme: { titre: 'La boîte du jardinier', question: 'La boîte est là, sous le banc. Il manque le code.', points: 20, epreuve: { type: 'cadenas', code: '4729' } },
     blocs: [{ id: 'b1', type: 'score' }, { id: 'b6', type: 'promenade' }, { id: 'b2', type: 'tresor', titre: 'La boîte s’ouvre', texte: 'Dedans, un sachet de graines et un mot : « Le vrai trésor, c’est la promenade. »', animation: 'coffre', code: '' }, { id: 'b3', type: 'explications' }, { id: 'b4', type: 'souvenir' }, { id: 'b5', type: 'lien', titre: 'À votre tour', texte: 'Créez votre rallye dans l’Atelier, avec vos photos et vos énigmes.', bouton: 'Ouvrir l’Atelier', url: new URL('../atelier.html', import.meta.url).href }],

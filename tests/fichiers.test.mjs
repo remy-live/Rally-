@@ -49,3 +49,24 @@ test('encre lisible', () => {
   assert.equal(encreSur('#ffd166'), '#16262b');
   assert.equal(encreSur('#8e1f74'), '#ffffff');
 });
+
+test('un PDF d’images se lit : table des objets, pages, titre accentué', async () => {
+  const { pdfImages } = await import('../src/noyau/pdf.js');
+  const jpeg = new Uint8Array([255, 216, 255, 217]), o = pdfImages([{ octets: jpeg, l: 10, h: 14 }, { octets: jpeg, l: 10, h: 14 }], { titre: 'Forêt 🌲', auteur: 'Rémy' }), s = Buffer.from(o).toString('latin1');
+  assert.ok(s.startsWith('%PDF-1.4') && s.trimEnd().endsWith('%%EOF'));
+  assert.match(s, /\/Count 2/);
+  assert.match(s, /FEFF0046006F007200EA00740020D83CDF32/);
+  const debut = +/startxref\n(\d+)/.exec(s)[1], lignes = s.slice(debut).split('\n');
+  assert.equal(lignes[0], 'xref');
+  const n = +lignes[1].split(' ')[1];
+  for (let k = 1; k < n; k++) assert.ok(s.startsWith(`${k} 0 obj`, +lignes[2 + k].slice(0, 10)), `objet ${k}`);
+});
+test('album : les photos tiennent dans la largeur', async () => {
+  const { disposer } = await import('../src/noyau/album.js');
+  for (const f of [[1.33], [0.75], [1.33, 0.75], [1.33, 1.33, 1.33], [0.75, 0.75, 0.75], [1.33, 1.33, 0.7, 1.9], [1, 1, 1, 1, 1, 1], [5, 0.1]]) {
+    const D = disposer(f, 1000, { haut: 400 });
+    assert.equal(D.cases.length, f.length);
+    assert.ok(D.cases.every((c) => c.x >= -0.5 && c.x + c.l <= 1000.5 && c.h <= 400.5 && c.y + c.h <= D.h + 0.5), f.join());
+  }
+  assert.equal(disposer([], 1000).h, 0);
+});
