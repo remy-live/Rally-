@@ -27,7 +27,7 @@ export async function creerCarte(conteneur, options = {}) {
 }
 
 /* ---------- Recherche ---------- */
-function champRecherche(carte, surChoix) {
+export function champRecherche(carte, surChoix) {
   const l = h('ul', { class: 'resultats', hidden: true }), champ = h('input', { class: 'champ', type: 'search', placeholder: 'Chercher un lieu', 'aria-label': 'Chercher un lieu', enterkeyhint: 'search', autocomplete: 'off' });
   let tour = 0;
   const montrer = (items) => { l.hidden = !items.length; l.replaceChildren(...items); };
@@ -44,7 +44,7 @@ function champRecherche(carte, surChoix) {
   champ.addEventListener('input', plusTard);
   return h('form', { class: 'recherche', role: 'search', onsubmit: (e) => { e.preventDefault(); plusTard.annuler(); lancer(); } }, champ, l);
 }
-async function maPosition(carte, b) {
+export async function maPosition(carte, b) {
   b.disabled = true;
   try { const f = await mesurer({ duree: 6000 }); carte.flyTo({ center: [f.lon, f.lat], zoom: 17 }); return f; } catch (e) { message(expliquerPosition(e), { type: 'erreur', duree: 6000 }); return null; } finally { b.disabled = false; }
 }

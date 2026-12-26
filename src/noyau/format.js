@@ -27,7 +27,7 @@ export const REGLAGES = {
 
 const OPTIONS = {
   equipes: 'nom', nbEquipes: 6, roles: false, ordre: 'impose', points: true, penaliteErreur: 2, plafondQuetes: 30, heureLimite: '',
-  photos: 'organisateur', envoi: 'direct', urlEnvoi: '', cleEnvoi: '', direct: true, explications: 'apres', voix: false,
+  photos: 'organisateur', envoi: 'direct', urlEnvoi: '', cleEnvoi: '', direct: true, suivi: false, explications: 'apres', voix: false,
   telephone: '', organisateur: '', rendezVous: { texte: '', position: null }, codeOrga: '', contact: '', deblocage: { position: true, qr: true, mot: false },
 };
 
@@ -55,7 +55,7 @@ export function nouveauParcours(reglage = 'fete') {
     format: 'rallye', version: VERSION, id: identifiant(10), titre: '', sousTitre: '', intro: '', auteur: '', image: null,
     reglage: REGLAGES[reglage] ? reglage : 'fete', theme: 'balise', habillage: habillageVide(), langue: 'fr', cree: Date.now(), modifie: Date.now(),
     options: { ...structuredClone(OPTIONS), ...structuredClone(r.options), codeOrga: codeAuHasard(4) },
-    securite: {}, etapes: [], corbeille: [], quetes: [], personnages: [], musiques: {}, medias: {}, plan: null, trace: null, traductions: {},
+    securite: {}, etapes: [], corbeille: [], quetes: [], surprises: [], personnages: [], musiques: {}, medias: {}, plan: null, trace: null, traductions: {},
     fin: { blocs: blocsFin(reglage), enigme: null },
     fiche: { public: false, lieu: '', duree: '', distance: '', difficulte: 'Facile', age: '', poussette: false, controle: '', resume: '' },
     publication: null,
@@ -73,11 +73,13 @@ export function nouvelleEtape(P, champs = {}) {
   const mots = P ? P.etapes.map((e) => e.mot) : [];
   return {
     id: identifiant(6), nom: '', lieu: '', position: null, guidage: 'fleche', photo: null, recadrage: null, aller: '',
-    deblocage: structuredClone(P?.options?.deblocage || OPTIONS.deblocage), mot: motAuHasard(mots), code: identifiant(8), secours: codeAuHasard(4),
+    deblocage: structuredClone(P?.options?.deblocage || OPTIONS.deblocage), genre: '', averifier: false, mot: motAuHasard(mots), code: identifiant(8), secours: codeAuHasard(4),
     medias: [], question: '', repondre: [], enchainer: false, indices: [], recompense: { indice: '', objet: null, morceau: '', lettre: '' },
     reussite: '', explication: '', passage: 5, scenario: null, secrete: false, note: '', noteVoix: null, ...champs,
   };
 }
+/* Une anecdote, une photo ou un son qui s'ouvre quand on passe à côté : ni point, ni obligation */
+export const nouvelleSurprise = (champs = {}) => ({ id: identifiant(6), nom: '', texte: '', position: null, image: null, son: null, lien: '', visible: false, ...champs });
 export const nouveauMedia = (type, champs = {}) => ({ id: identifiant(6), type, media: null, moment: 'consigne', effet: 'aucun', debut: 0, fin: 0, texte: '', url: '', animation: 'coffre', auto: true, ...champs });
 
 /* Nouveaux identifiants et codes (copie d'une étape, d'un modèle…) */
@@ -109,7 +111,7 @@ export function nettoyerEtape(e, P) {
     question: txt(x.question), repondre: liste(x.repondre).filter((r) => typeof r.type === 'string').map((r) => ({ points: 10, ...r, id: ident(r.id) })), enchainer: !!x.enchainer,
     indices: liste(x.indices).map((i) => ({ texte: txt(i.texte), cout: num(i.cout, 2, 0, 100) })),
     recompense: { indice: txt(objet(x.recompense).indice), objet: objet(x.recompense).objet?.nom ? { emoji: txt(x.recompense.objet.emoji, 8) || '🎁', nom: txt(x.recompense.objet.nom, 40) } : null, morceau: txt(objet(x.recompense).morceau, 12), lettre: txt(objet(x.recompense).lettre, 2) },
-    reussite: txt(x.reussite), explication: txt(x.explication), passage: num(x.passage, 5, 0, 1000), secrete: !!x.secrete, note: txt(x.note),
+    reussite: txt(x.reussite), explication: txt(x.explication), passage: num(x.passage, 5, 0, 1000), secrete: !!x.secrete, note: txt(x.note), genre: txt(x.genre, 20), averifier: !!x.averifier,
     scenario: x.scenario && typeof x.scenario === 'object' ? { personnage: txt(x.scenario.personnage, 40), replique: txt(x.scenario.replique), objetRequis: txt(x.scenario.objetRequis, 40), suiteReussie: txt(x.scenario.suiteReussie, 40), suiteRatee: txt(x.scenario.suiteRatee, 40), parChoix: objet(x.scenario.parChoix) } : null,
   };
 }
@@ -132,6 +134,7 @@ export function nettoyer(brut) {
   P.etapes.forEach((e) => { while (vus.has(e.id)) e.id = identifiant(6); vus.add(e.id); });
   P.corbeille = liste(x.corbeille).map((e) => nettoyerEtape(e, null));
   P.quetes = liste(x.quetes).filter((q) => typeof q.type === 'string').map((q) => ({ ...q, id: ident(q.id), nom: txt(q.nom, 80), consigne: txt(q.consigne), bonus: num(q.bonus, 5, 0, 200), apres: q.apres ? String(q.apres) : null }));
+  P.surprises = liste(x.surprises).slice(0, 60).map((s) => ({ id: ident(s.id), nom: txt(s.nom, 80), texte: txt(s.texte), position: pos(s.position), image: s.image ? String(s.image) : null, son: s.son ? String(s.son) : null, lien: txt(s.lien, 1000), visible: !!s.visible }));
   const f = objet(x.fin);
   P.fin = { blocs: Array.isArray(f.blocs) ? liste(f.blocs).filter((b) => typeof b.type === 'string').map((b) => ({ ...b, id: ident(b.id) })) : d.fin.blocs, enigme: f.enigme && typeof f.enigme === 'object' ? f.enigme : null };
   const rv = P.options.rendezVous;
@@ -139,6 +142,7 @@ export function nettoyer(brut) {
   P.options.nbEquipes = num(P.options.nbEquipes, 6, 1, 30);
   P.options.penaliteErreur = num(P.options.penaliteErreur, 2, 0, 50);
   P.options.plafondQuetes = num(P.options.plafondQuetes, 30, 0, 1000);
+  P.options.suivi = !!P.options.suivi && !P.fiche.public; // jamais dans un rallye ouvert à tous
   if (!/^\d{4}$/.test(P.options.codeOrga)) P.options.codeOrga = codeAuHasard(4);
   return P;
 }
@@ -150,7 +154,7 @@ export function mediasUtiles(P) {
     if (typeof o === 'string') { if (P.medias[o]) s.add(o); } else if (Array.isArray(o)) o.forEach(voir);
     else if (o && typeof o === 'object') Object.values(o).forEach(voir);
   };
-  voir([P.image, P.etapes, P.quetes, P.fin, P.personnages, P.musiques, P.plan, P.habillage]);
+  voir([P.image, P.etapes, P.quetes, P.surprises, P.fin, P.personnages, P.musiques, P.plan, P.habillage]);
   return [...s];
 }
 
@@ -161,7 +165,8 @@ export function versionJoueurs(P) {
   delete V.publication;
   delete V.retire;
   delete V.securite;
-  V.etapes.forEach((e) => { delete e.note; delete e.noteVoix; });
+  V.etapes.forEach((e) => { delete e.note; delete e.noteVoix; delete e.genre; delete e.averifier; });
+  V.surprises = V.surprises.filter((s) => s.position && (s.texte.trim() || s.image || s.son));
   V.trace = traceJoueurs(V.trace);
   const utiles = new Set(mediasUtiles(V));
   V.medias = Object.fromEntries(Object.entries(V.medias).filter(([id]) => utiles.has(id)));

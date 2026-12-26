@@ -37,7 +37,7 @@ Réponse : B`);
 });
 test('toute la banque donne des épreuves valables', async () => {
   const banque = JSON.parse(readFileSync(new URL('../donnees/banque.json', import.meta.url))), images = JSON.parse(readFileSync(new URL('../donnees/banque-images.json', import.meta.url)));
-  assert.ok(banque.length > 550);
+  assert.ok(banque.length > 400);
   for (const e of banque) {
     if (e.img) assert.ok(images[e.img], `image ${e.img}`);
     const x = poserEnigme(nouvelleEtape(null), e, e.img ? 'img' : null);

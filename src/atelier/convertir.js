@@ -31,7 +31,8 @@ export function poserEnigme(etape, e, image = null) {
   etape.repondre = versFacons(e, image);
   etape.enchainer = false;
   if (e.i?.length) etape.indices = e.i.map((t) => ({ texte: t, cout: 2 }));
-  if (image && e.t !== 'trouver') etape.medias = [...etape.medias.filter((m) => !m.banque), { id: identifiant(6), type: 'image', media: image, moment: 'consigne', effet: 'aucun', debut: 0, fin: 0, texte: '', url: '', animation: 'coffre', auto: true, banque: true }];
+  etape.medias = etape.medias.filter((m) => !m.banque); // l'image de l'énigme d'avant
+  if (image && e.t !== 'trouver') etape.medias = [...etape.medias, { id: identifiant(6), type: 'image', media: image, moment: 'consigne', effet: 'aucun', debut: 0, fin: 0, texte: '', url: '', animation: 'coffre', auto: true, banque: true }];
   return etape;
 }
 /* Et l'inverse, pour ranger une étape dans sa propre banque */

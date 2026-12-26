@@ -9,6 +9,7 @@ import { expliquerPosition } from '../noyau/position-aide.js';
 import { repere } from '../noyau/dessins.js';
 import { extrait } from '../noyau/sons.js';
 import { outils, carte, choisirType } from './formulaire.js';
+import { GENRES } from '../../donnees/lieux.js';
 import { choisirMedia, choisirDetail, vignette, couperSon, importerFichier } from './medias.js';
 
 export function ficheEtape(A, id) {
@@ -26,6 +27,7 @@ export function ficheEtape(A, id) {
     { icone: 'trash-2', texte: 'Enlever du rallye', aide: 'Elle reste dans la corbeille', danger: true, faire: () => A.enleverEtape(id) },
   ]) })));
 
+  if (e().averifier) zone.append(h('div', { class: 'a-verifier' }, icone('eye', 22), h('p', h('b', 'À vérifier sur place. '), 'Cette étape a été proposée sans que personne n’y soit allé. L’endroit existe-t-il encore, est-il ouvert, visible, sans danger ?'), h('div', { class: 'rang' }, bouton('C’est vérifié', { icone: 'check', classe: 'petit', onclick: () => { projet.changer(() => { e().averifier = false; }); A.dessiner(); } }))));
   zone.append(lieu(A, id, e, o), epreuve(A, id, e, o), indices(A, id, e), recompense(A, id, e, o), medias(A, id, e), scenario(A, id, e, o), note(A, id, e, o));
   zone.append(h('div', { class: 'rang fiche-pied' }, bouton('Tester cette étape', { icone: 'play', classe: 'secondaire', onclick: () => A.tester(id) }), n > 0 && n < P().etapes.length && bouton('Étape suivante', { icone: 'arrow-right', classe: 'secondaire', onclick: () => A.ouvrirEtape(P().etapes[n].id) })));
   return zone;
@@ -94,7 +96,7 @@ function epreuve(A, id, e, o) {
         l.length > 1 && h('div', { class: 'bloc' }, h('span', { class: 'etiquette' }, 'Plusieurs façons de répondre'), h('div', { class: 'segments' }, [[false, 'Au choix de l’équipe'], [true, 'Toutes, à la suite']].map(([v, x]) => h('button', { type: 'button', 'aria-pressed': String(e().enchainer === v), 'aria-checked': String(e().enchainer === v), onclick: () => { projet.changer(() => { e().enchainer = v; }); dessiner(); } }, x)))),
         ...l.map((m, i) => facon(m.id, i)),
         !l.length && o.nombre('Points pour le passage', 'passage', { max: 100, unite: 'points' }),
-        h('div', { class: 'rang' }, bouton(l.length ? 'Ajouter une autre façon de répondre' : 'Choisir l’épreuve', { icone: 'plus', classe: l.length ? 'secondaire petit' : '', onclick: ajouter }), !l.length && bouton('Depuis la banque', { icone: 'library', classe: 'secondaire', onclick: () => A.banque(id) })),
+        h('div', { class: 'rang' }, bouton(l.length ? 'Ajouter une autre façon de répondre' : 'Choisir l’épreuve', { icone: 'plus', classe: l.length ? 'secondaire petit' : '', onclick: ajouter }), (!l.length || GENRES[e().genre]) && bouton(l.length ? 'Une autre pour ce lieu' : 'Depuis la banque', { icone: 'library', classe: l.length ? 'secondaire petit' : 'secondaire', onclick: () => A.banque(id) })),
       ].filter(Boolean));
     };
     const ajouter = async () => {

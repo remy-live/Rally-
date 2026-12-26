@@ -14,6 +14,7 @@ import { situer, resume } from '../services/lieux.js';
 import { telechargerDepuis } from '../jeu/chargement.js';
 import { ouvrirProjet, creerProjet, supprimerProjet, dupliquerProjet, menageMedias } from './projet.js';
 import { MODELES, fabriquerModele } from './modeles.js';
+import { proposerRallye } from './proposer.js';
 import { ficheEtape } from './fiche.js';
 import { rubriqueQuetes, rubriqueFin, rubriqueReglages } from './rubriques.js';
 import { rubriqueStyle } from './style.js';
@@ -64,6 +65,7 @@ async function listeRallyes() {
     h('main', { class: 'liste' },
       h('div', { class: 'liste-tete' }, h('h1', l.length ? 'Mes rallyes' : 'Votre premier rallye'), !l.length && h('p', 'Partez d’un modèle, d’une page blanche, ou sortez : photographiez les lieux en marchant, chaque photo devient une étape.')),
       h('div', { class: 'rang' }, bouton('Nouveau rallye', { icone: 'plus', onclick: nouveau }), bouton('Ouvrir un fichier', { icone: 'folder-open', classe: 'secondaire', onclick: () => importerFichierRallye(async (id, quiz) => { aller(id); if (quiz) { for (let i = 0; i < 60 && A?.projet?.id !== id; i++) await attendre(50); if (A?.projet?.id === id) placerQuiz(A, quiz); } }) })),
+      !l.length && boutonProposer(proposer),
       l.length ? h('ul', { class: 'rallyes' }, l.map(carteRallye)) : h('div', { class: 'reglages accueil-reglages' }, Object.entries(REGLAGES).map(([k, r]) => h('button', { type: 'button', onclick: () => creer(nouveauParcours(k)) }, icone(r.icone, 30), h('b', r.nom), h('small', r.resume)))),
       s.etat === 'aucun' && l.length > 0 && h('p', { class: 'note' }, icone('cloud-off', 20), h('span', 'Vos rallyes ne sont que dans cet appareil. ', h('button', { type: 'button', class: 'lien', onclick: () => ouvrirComptes(() => listeRallyes()) }, 'Les retrouver partout'))),
       estIphone() && !estInstallee() && l.length > 0 && h('p', { class: 'note' }, icone('smartphone', 20), 'Sur iPhone, ajoutez l’Atelier à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil ») : Safari peut effacer les données d’un site oublié pendant une semaine.'),
@@ -80,7 +82,15 @@ function carteRallye(b) {
       { icone: 'trash-2', texte: 'Supprimer', danger: true, faire: async () => { if (await confirmer(P.publication ? 'Le brouillon sera supprimé de tous vos appareils. Le rallye publié restera en ligne : retirez-le d’abord du site si vous n’en voulez plus.' : 'Le brouillon et ses photos seront supprimés, sur tous vos appareils.', { titre: `Supprimer « ${P.titre || 'Sans titre'} » ?`, ok: 'Supprimer', danger: true })) { await supprimerProjet(b.id); listeRallyes(); lancerSynchro(); } } },
     ]) }));
 }
-const nouveau = () => dialogue({ titre: 'Nouveau rallye', large: true, boutons: [], corps: (fermer) => [h('h3', 'Page blanche'), h('div', { class: 'reglages' }, Object.entries(REGLAGES).map(([k, r]) => h('button', { type: 'button', onclick: () => { fermer(); creer(nouveauParcours(k)); } }, icone(r.icone, 26), h('b', r.nom), h('small', r.resume)))), h('h3', { class: 'espace' }, 'Modèles prêts'), h('div', { class: 'reglages' }, Object.entries(MODELES).map(([k, m]) => h('button', { type: 'button', onclick: () => { fermer(); creer(fabriquerModele(k)); } }, icone(m.icone, 26), h('b', m.nom), h('small', m.aide))))] });
+/* Une promenade composée toute seule, autour d'un point */
+async function proposer() {
+  const P = await proposerRallye();
+  if (!P) return;
+  await creer(P);
+  message('Voilà une base. Il reste à la faire à pied : chaque étape dit quoi vérifier.', { type: 'succes', duree: 6500 });
+}
+const boutonProposer = (faire) => h('button', { type: 'button', class: 'choix-proposer', onclick: faire }, icone('wand-sparkles', 30), h('span', h('b', 'Proposer un rallye'), h('small', 'Un lieu, une durée, un public : l’Atelier trouve les étapes, le chemin et les énigmes')));
+const nouveau = () => dialogue({ titre: 'Nouveau rallye', large: true, boutons: [], corps: (fermer) => [boutonProposer(() => { fermer(); proposer(); }), h('h3', { class: 'espace' }, 'Page blanche'), h('div', { class: 'reglages' }, Object.entries(REGLAGES).map(([k, r]) => h('button', { type: 'button', onclick: () => { fermer(); creer(nouveauParcours(k)); } }, icone(r.icone, 26), h('b', r.nom), h('small', r.resume)))), h('h3', { class: 'espace' }, 'Modèles prêts'), h('div', { class: 'reglages' }, Object.entries(MODELES).map(([k, m]) => h('button', { type: 'button', onclick: () => { fermer(); creer(fabriquerModele(k)); } }, icone(m.icone, 26), h('b', m.nom), h('small', m.aide))))] });
 async function creer(P) { P.auteur = local.lire('auteur') || ''; const id = await creerProjet(P); proteger(); aller(id); }
 
 /* Un lien « Copier » : on vérifie le code, puis tout devient un nouveau brouillon */
@@ -159,7 +169,7 @@ async function ouvrirEditeur(id) {
   function dessinerListe() {
     const P = projet.P, ol = h('ol', { class: 'etapes' }, P.etapes.map((e, i) => {
       const alerte = !e.position && e.deblocage.position && !e.deblocage.qr && !e.deblocage.mot && !['lieu', 'chaud', 'cap'].includes(e.repondre[0]?.type);
-      return h('li', { class: [A.vue.etape === e.id && 'ouverte', e.secrete && 'secrete'], dataset: { id: e.id } }, h('span', { class: 'poignee', 'aria-hidden': 'true' }, icone('grip-vertical', 18)), h('button', { type: 'button', onclick: () => ouvrirEtape(e.id) }, repere(i + 1, 36), e.photo ? h('span', { class: 'mini' }, vignette(projet, e.photo)) : h('span', { class: 'mini' }, icone('image', 20)), h('span', { class: 'etape-nom' }, h('b', e.nom || 'Sans nom'), h('small', e.repondre.length ? e.repondre.map((m) => EPREUVES[m.type]?.nom).join(e.enchainer ? ' + ' : ' ou ') : 'Pas d’épreuve')), alerte && icone('map-pin-off', 18, 'alerte')));
+      return h('li', { class: [A.vue.etape === e.id && 'ouverte', e.secrete && 'secrete'], dataset: { id: e.id } }, h('span', { class: 'poignee', 'aria-hidden': 'true' }, icone('grip-vertical', 18)), h('button', { type: 'button', onclick: () => ouvrirEtape(e.id) }, repere(i + 1, 36), e.photo ? h('span', { class: 'mini' }, vignette(projet, e.photo)) : h('span', { class: 'mini' }, icone('image', 20)), h('span', { class: 'etape-nom' }, h('b', e.nom || 'Sans nom'), h('small', e.repondre.length ? e.repondre.map((m) => EPREUVES[m.type]?.nom).join(e.enchainer ? ' + ' : ' ou ') : 'Pas d’épreuve')), alerte ? icone('map-pin-off', 18, 'alerte') : e.averifier && icone('eye', 18, 'alerte voir')));
     }));
     rangement(ol, (de, vers) => { projet.changer((p) => p.etapes.splice(vers, 0, p.etapes.splice(de, 1)[0])); dessiner(); });
     liste.replaceChildren(h('div', { class: 'volet-tete' }, h('h2', `${P.etapes.length || 'Aucune'} étape${P.etapes.length > 1 ? 's' : ''}`), bouton('Ajouter', { icone: 'plus', classe: 'petit', onclick: menuAjouter })),
@@ -173,7 +183,7 @@ async function ouvrirEditeur(id) {
       { icone: 'images', texte: 'Depuis des photos', aide: 'Placées seules si elles contiennent leur position', faire: async () => depuisPhotos(await choisirFichiers({ accept: 'image/*,.heic', multiple: true })) },
       { icone: 'map-pin-plus', texte: 'Un lieu sur la carte', faire: async () => { const p = await A.placer(null, 'Où est cette étape ?'); if (p) ajouterEtape({ position: { ...p, rayon: 25 } }); } },
       { icone: 'plus', texte: 'Une étape vide', aide: 'Sans lieu, à compléter', faire: () => ajouterEtape({}) },
-      { icone: 'library', texte: 'Depuis la banque d’énigmes', aide: '590 énigmes et défis', faire: () => ouvrirBanque(A) },
+      { icone: 'library', texte: 'Depuis la banque d’énigmes', aide: 'Par type de lieu, ou à jouer partout', faire: () => ouvrirBanque(A) },
       { icone: 'table', texte: 'Coller une liste de questions', faire: () => collerDansRallye(A) },
       { icone: 'file-up', texte: 'Depuis un quiz', aide: 'Un quiz exporté, en .json ou .zip', faire: () => ouvrirQuizDansRallye(A) },
     ]);

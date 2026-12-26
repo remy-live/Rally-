@@ -71,6 +71,8 @@ export async function verifierParcours(P) {
   // Un scénario à embranchements peut changer l'ordre : on prévient sans bloquer
   for (const x of objetsTropTard(P)) dire(x.jamais || !cibles.size ? 'bloque' : 'attention', `${nomEtape(P, x.e)} demande « ${x.objet} »${x.jamais ? ', un objet qu’aucune équipe ne pourra avoir à ce moment-là' : O.ordre === 'rotation' ? ' : avec les départs décalés, des équipes y arriveront sans l’avoir' : ', mais l’étape qui le donne vient après'}.`, { etape: x.e.id });
 
+  const jamaisVues = P.etapes.filter((e) => e.averifier);
+  if (jamaisVues.length) dire('attention', `${jamaisVues.length === P.etapes.length ? 'Aucune étape proposée n’a été vérifiée' : jamaisVues.length > 1 ? `${jamaisVues.length} étapes proposées n’ont pas été vérifiées` : `${nomEtape(P, jamaisVues[0])} n’a pas été vérifiée`} sur place. Faites le parcours à pied une fois avant de le donner.`, { etape: jamaisVues[0].id });
   /* Deux étapes trop proches pour le GPS */
   const gps = P.etapes.filter((e) => e.position && e.deblocage.position && !estChercheur(e));
   const trace = P.trace?.montrer ? pointsDe(P.trace) : [];
