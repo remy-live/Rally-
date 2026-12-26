@@ -29,7 +29,7 @@ const joueur = await graphe('src/jeu/app.js'), atelier = await graphe('src/ateli
 const src = await tous('src'), polices = (await tous('polices')).filter((f) => f.endsWith('.woff2')), icones = (await tous('icones')).filter((f) => !/partage|\.txt$/.test(f));
 /* Le jeu : tout ce qu'une équipe peut rencontrer dehors, sans réseau */
 const jeu = [...new Set(['index.html', 'css/commun.css', 'css/jeu.css', 'config.js', 'manifeste.webmanifest', 'icones/courbes.svg', 'icones/rallye.svg', ...joueur, ...src.filter((f) => /^src\/(jeu|epreuves|quetes)\//.test(f)), 'src/noyau/langue-en.js', 'src/services/direct.js', 'lib/jsqr.js', 'lib/qrcode.js', 'demo/demo.js', 'demo/dessins.js', 'demo/demo-en.js', ...polices])];
-const reste = [...new Set(['atelier.html', 'direct.html', 'catalogue.html', 'imprimer.html', 'atelier.webmanifest', ...(await tous('css')), ...src, ...icones, ...(await tous('donnees')), 'lib/maplibre-gl.js', 'lib/maplibre-gl.css'])].filter((f) => !jeu.includes(f));
+const reste = [...new Set(['atelier.html', 'direct.html', 'catalogue.html', 'imprimer.html', 'atelier.webmanifest', ...(await tous('css')), ...src, ...icones, ...(await tous('donnees')), 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'demo/jardin.jpg'])].filter((f) => !jeu.includes(f));
 
 const h = createHash('sha256');
 for (const f of [...jeu, ...reste].sort()) if (!f.endsWith('.html')) h.update(f).update(await readFile(path.join(RACINE, f)));

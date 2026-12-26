@@ -1,7 +1,8 @@
-/* Répétition et démo : on se déplace sur le plan avec le doigt, sans bouger du canapé. */
-import { h, icone, bouton, borner } from '../noyau/dom.js';
-import { simuler, simulation, distance, activerSimulation, destination, cap } from '../noyau/position.js';
-import { planDe, cadreAuto } from './plan.js';
+/* Répétition et démo : une position simulée, qu'on promène sur la carte. */
+import { h, icone, bouton } from '../noyau/dom.js';
+import { simuler, simulation, distance, activerSimulation } from '../noyau/position.js';
+import { cadreAuto } from './plan.js';
+import { carteMarche } from './marche.js';
 import { t } from '../noyau/langue.js';
 import { distanceTexte } from '../noyau/texte.js';
 import { toile, enBlob } from '../noyau/images.js';
@@ -15,40 +16,37 @@ export function lancerSimulation(jeu) {
     simuler({ ...d, precision: 6 });
   }
 }
-let marche = null;
-/* Avancer tout seul jusqu'à un point, en quelques secondes */
-export function marcherVers(but, surPas, ms = 2600) {
-  clearInterval(marche);
-  const a = simulation() || but, total = distance(a, but), angle = cap(a, but), t0 = Date.now();
-  return new Promise((ok) => {
-    marche = setInterval(() => {
-      const k = borner((Date.now() - t0) / ms, 0, 1);
-      simuler({ ...(k >= 1 ? { lat: but.lat, lon: but.lon } : destination(a, angle, total * k)), precision: 6, capGps: angle, vitesse: 1.4 });
-      surPas?.();
-      if (k >= 1) { clearInterval(marche); ok(); }
-    }, 90);
-  });
-}
 
 export function panneauSimulation(jeu) {
-  let ouvert = true;
-  const corps = h('div', { class: 'simu-corps' }), dist = h('span');
-  const cible = () => { const e = jeu.P.etapes.find((x) => x.id === jeu.partie?.courante); return e && (e.repondre[0]?.type === 'chaud' && e.repondre[0].cible ? { nom: e.nom, p: e.repondre[0].cible } : e.position ? { nom: e.nom, p: e.position } : null); };
-  const dire = () => { const c = cible(), s = simulation(); dist.textContent = c && s ? t('à {d} de l’étape', { d: distanceTexte(distance(s, c.p)) }) : ''; };
-  const dessiner = () => {
-    corps.replaceChildren();
-    if (!jeu.P.etapes.some((e) => e.position)) return corps.append(h('p', { class: 'aide' }, t('Ce rallye n’utilise pas la position.')));
-    const p = planDe({ ...jeu, finie: () => false, chercheur: () => false, partie: jeu.partie || { etapes: {}, courante: null }, P: { ...jeu.P, options: { ...jeu.P.options, ordre: 'libre' }, etapes: jeu.P.etapes.map((e) => ({ ...e, secrete: false, guidage: 'fleche' })) }, rang: (id) => jeu.P.etapes.findIndex((e) => e.id === id) + 1, ordrePlan: () => [] }, { hauteur: '190px' });
-    p.feuille.style.width = `min(100%, ${Math.round(190 * (parseFloat(p.feuille.style.aspectRatio) || 1.4))}px)`;
-    p.feuille.addEventListener('click', (e) => { const r = p.feuille.getBoundingClientRect(); clearInterval(marche); simuler({ ...p.xyDe((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), precision: 6 }); p.placer(simulation()); dire(); });
-    p.placer(simulation());
-    corps.append(p.el, h('div', { class: 'rang bout' }, dist, bouton(t('Aller à l’étape'), { icone: 'footprints', classe: 'petit', onclick: () => { const c = cible(); if (c) marcherVers(c.p, () => { p.placer(simulation()); dire(); }); } })));
-    dire();
-  };
-  const el = h('section', { class: 'simu' }, h('button', { type: 'button', class: 'simu-tete', 'aria-expanded': 'true', onclick: () => { ouvert = !ouvert; el.classList.toggle('ferme', !ouvert); el.firstChild.setAttribute('aria-expanded', String(ouvert)); if (ouvert) dessiner(); } }, icone('footprints', 18), h('b', t('Position simulée')), h('small', t('touchez le plan pour marcher')), icone('chevron-down', 18, 'simu-chevron')), corps);
-  el.actualiser = () => { if (ouvert) dessiner(); };
-  dessiner();
+  const { P } = jeu, etapes = P.etapes.map((e, i) => ({ e, n: i + 1 })).filter((x) => x.e.position);
+  let ouvert = true, marche = null;
+  const corps = h('div', { class: 'simu-corps' }), dist = h('span', { role: 'status' }), panne = h('p', { class: 'aide', hidden: true }, t('La carte en ligne ne répond pas : vous marchez sur un plan simplifié.'));
+  const cible = () => { const e = P.etapes.find((x) => x.id === jeu.partie?.courante), c = e?.repondre[0]?.type === 'chaud' && e.repondre[0].cible; return c || e?.position ? { id: e.id, p: c || e.position, rayon: (c ? e.repondre[0].rayon : e.position.rayon) || 20 } : null; };
+  const dire = () => { const c = cible(), s = simulation(), d = c && s ? distance(s, c.p) : null; const x = d == null ? '' : d <= c.rayon ? t('Vous y êtes !') : t('à {d} de l’étape', { d: distanceTexte(d) }); if (dist.textContent !== x) dist.textContent = x; };
+  const montrer = () => { const c = cible(); marche?.montrer(etapes.map(({ e, n }) => ({ id: e.id, n, p: c?.id === e.id ? c.p : e.position, rayon: c?.id === e.id ? c.rayon : e.position.rayon, fait: !!jeu.partie && jeu.finie(e.id), ici: c?.id === e.id }))); dire(); };
+  if (!etapes.length) corps.append(h('p', { class: 'aide' }, t('Ce rallye n’utilise pas la position.')));
+  else {
+    const image = P.plan && jeu.media(P.plan.media);
+    marche = carteMarche({ depart: simulation(), plan: image && { ...P.plan, image }, surPas: dire, surPanne: () => { panne.hidden = !!image; }, surCarte: () => { panne.hidden = true; if (!planCouvre(P)) photographier(jeu); } });
+    corps.append(marche.el, panne, h('div', { class: 'rang bout' }, dist, bouton(t('Aller à l’étape'), { icone: 'footprints', classe: 'petit', onclick: () => { const c = cible(); if (c) marche.aller(c.p, 2600); } })));
+    // Le guide occupe tout l'écran : les flèches l'accompagnent
+    addEventListener('rallye-guide', (e) => { if (el.isConnected) { e.detail.classList.add('simulee'); e.detail.querySelector('.plein-pied')?.prepend(marche.croix()); } });
+  }
+  const el = h('section', { class: 'simu' }, h('button', { type: 'button', class: 'simu-tete', 'aria-expanded': 'true', onclick: () => { ouvert = !ouvert; el.classList.toggle('ferme', !ouvert); el.firstChild.setAttribute('aria-expanded', String(ouvert)); } }, icone('footprints', 18), h('b', t('Position simulée')), h('small', t('au doigt ou aux flèches')), icone('chevron-down', 18, 'simu-chevron')), corps);
+  el.actualiser = montrer;
+  montrer();
   return el;
+}
+const planCouvre = ({ plan: c, etapes }) => !!c && etapes.every((e) => !e.position || (e.position.lat < c.nord && e.position.lat > c.sud && e.position.lon > c.ouest && e.position.lon < c.est));
+/* L'onglet Plan montre ce que les joueurs auront : la photo de la carte, prise d'habitude à la publication */
+async function photographier(jeu) {
+  try {
+    const { photographierPlan } = await import('../atelier/carte.js'), p = await photographierPlan({ P: jeu.P });
+    if (!p) return;
+    const { octets, ...cadre } = p;
+    jeu.medias['plan-essai'] = URL.createObjectURL(new Blob([octets], { type: 'image/jpeg' }));
+    jeu.P.plan = { media: 'plan-essai', ...cadre };
+  } catch (e) { console.warn('Plan', e); }
 }
 
 /* Avec un appareil photo, on s'en sert ; sans, une image d'essai fait l'affaire */

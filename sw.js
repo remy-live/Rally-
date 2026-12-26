@@ -1,5 +1,5 @@
 /* Fichier fabriqué par « npm run preparer » : ne pas modifier à la main. */
-const VERSION = '7b977beb91', CACHE = 'rallye-' + VERSION;
+const VERSION = '005732190b', CACHE = 'rallye-' + VERSION;
 /* Le jeu entier, gardé dès la première visite */
 const JEU = [
   "index.html",
@@ -63,6 +63,7 @@ const JEU = [
   "src/epreuves/refaire.js",
   "src/epreuves/texte.js",
   "src/epreuves/trouver.js",
+  "src/jeu/marche.js",
   "src/jeu/simulateur.js",
   "src/quetes/acrostiche.js",
   "src/quetes/bingo.js",
@@ -113,6 +114,7 @@ const RESTE = [
   "src/atelier/verifier.js",
   "src/direct/direct.js",
   "src/direct/spectacle.js",
+  "src/noyau/carte.js",
   "src/noyau/degonfler.js",
   "src/noyau/son-outils.js",
   "src/noyau/triable.js",
@@ -134,6 +136,7 @@ const RESTE = [
   "donnees/banque.json",
   "lib/maplibre-gl.js",
   "lib/maplibre-gl.css",
+  "demo/jardin.jpg",
 ];
 
 const ranger = async (liste) => { const c = await caches.open(CACHE); await Promise.all(liste.map(async (f) => { if (await c.match(f)) return; const r = await fetch(new Request(f, { cache: 'reload' })); if (!r.ok) throw new Error(f + ' ' + r.status); await c.put(f, r); })); };

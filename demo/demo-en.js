@@ -1,7 +1,7 @@
 /* La démonstration en anglais. Les réponses gardent aussi leur version française. */
 export const anglais = {
   titre: 'The gardener’s secret', sousTitre: 'A demo you can play from your sofa',
-  intro: 'Before he retired, the old park gardener hid a box. He left puzzles all over the place, and four digits.\n\nTap the map to walk, or “Go to the stop” to run there.',
+  intro: 'Before he retired, the old park gardener hid a box. He left puzzles all over the place, and four digits.\n\nThe park is real: it’s the Jardin des Plantes in Paris. The story is made up. Walk around the map with your finger or the arrow keys, or tap “Go to the stop”.',
   rendezVous: 'The park gate',
   'p.jardinier.nom': 'The gardener', 'p.chouette.nom': 'The owl',
 

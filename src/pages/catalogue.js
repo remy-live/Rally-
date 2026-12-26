@@ -8,7 +8,8 @@ import { expliquerPosition } from '../noyau/position-aide.js';
 import { garderHorsLigne } from '../noyau/version.js';
 import { t, tn, choisirLangue, langueActive } from '../noyau/langue.js';
 import { local } from '../noyau/stockage.js';
-import { creerCarte, chargerCarte } from '../atelier/carte.js';
+import { creerCarte } from '../atelier/carte.js';
+import { chargerCarte } from '../noyau/carte.js';
 import config from '../../config.js';
 
 surveillerErreurs();

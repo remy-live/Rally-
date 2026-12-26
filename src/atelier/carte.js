@@ -5,19 +5,9 @@ import { chercher, connus, situer } from '../services/lieux.js';
 import { expliquerPosition } from '../noyau/position-aide.js';
 import { cadreAuto } from '../jeu/plan.js';
 import { enBlob } from '../noyau/images.js';
+import { chargerCarte } from '../noyau/carte.js';
 import config from '../../config.js';
 
-let lib = null;
-export function chargerCarte() {
-  return (lib ||= new Promise((ok, non) => {
-    if (window.maplibregl) return ok(window.maplibregl);
-    document.head.append(h('link', { rel: 'stylesheet', href: new URL('../../lib/maplibre-gl.css', import.meta.url).href }));
-    const s = h('script', { src: new URL('../../lib/maplibre-gl.js', import.meta.url).href });
-    s.onload = () => ok(window.maplibregl);
-    s.onerror = () => { lib = null; non(new Error('carte')); };
-    document.head.append(s);
-  }));
-}
 const FRANCE = [[-5.2, 41.3], [9.6, 51.2]];
 /* Sans réseau, un fond vide où les repères restent bien placés */
 const FOND_VIDE = { version: 8, sources: {}, layers: [{ id: 'fond', type: 'background', paint: { 'background-color': '#e6ebe0' } }] };

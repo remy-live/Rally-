@@ -1,7 +1,7 @@
 /* Le guide : une flèche, une distance, et l'étape qui se débloque toute seule à l'arrivée. L'écran noir économise la batterie. */
 import { h, svg, icone, bouton } from '../noyau/dom.js';
 import { t, langueActive } from '../noyau/langue.js';
-import { suivre, distance, cap, cardinal, arrive, suiteAngle, autoriserBoussole, ecouterCap } from '../noyau/position.js';
+import { suivre, distance, cap, cardinal, arrive, suiteAngle, autoriserBoussole, ecouterCap, enSimulation } from '../noyau/position.js';
 import { expliquerPosition } from '../noyau/position-aide.js';
 import { distanceTexte } from '../noyau/texte.js';
 import { jingle, vibrer } from '../noyau/sons.js';
@@ -44,7 +44,7 @@ export function guider({ cible, titre, fleche = true }) {
     const lampe = garderAllume();
     const arretPos = suivre(recevoir, (e) => { info.textContent = expliquerPosition(e); });
     let arretCap = () => {};
-    if (fleche) autoriserBoussole().then((ok) => { if (ok && !fini) arretCap = ecouterCap((c) => { source = 'boussole'; orientation = c; afficher(); }); });
+    if (fleche && !enSimulation()) autoriserBoussole().then((ok) => { if (ok && !fini) arretCap = ecouterCap((c) => { source = 'boussole'; orientation = c; afficher(); }); });
     function finir(v) {
       if (fini) return;
       fini = true;
@@ -60,5 +60,6 @@ export function guider({ cible, titre, fleche = true }) {
     d.addEventListener('cancel', (e) => { e.preventDefault(); finir(false); });
     document.body.append(d);
     d.showModal();
+    if (enSimulation()) dispatchEvent(new CustomEvent('rallye-guide', { detail: d }));
   });
 }
