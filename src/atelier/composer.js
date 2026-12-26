@@ -17,7 +17,7 @@ export function genreDe(t) {
   const parNom = /^(statue|buste)\b/i.test(n) ? 'statue' : null;
   // Une tour à cloches n'est pas un rempart, un hôtel particulier n'est pas un château
   const tour = () => { const type = t['tower:type'] || ''; return /^(bell_tower|clock|campanile|minaret)$/.test(type) || /\b(clocher|beffroi|campanile)\b/i.test(n) ? 'clocher' : /^(defensive|watchtower)$/.test(type) ? 'rempart' : type === 'observation' ? 'vue' : /^(communication|cooling|lighting|siren|radar|hose_drying|training)$/.test(type) ? null : 'tour'; };
-  const demeure = /^h[oô]tel (?!de ville|dieu)/i.test(n) ? 'hotel' : t.historic === 'manor' || t.castle_type === 'manor' || /^(manoir|maison|villa|logis|gentilhommi[eè]re)\b/i.test(n) ? 'demeure' : null;
+  const demeure = /^h[oô]tel (?!de ville|dieu)/i.test(n) ? 'hotel' : t.historic === 'manor' || t.castle_type === 'manor' || /^(manoir|maison|villa|logis|gentilhommi[eè]re|palais)\b/i.test(n) ? 'demeure' : null;
   switch (t.historic) {
     case 'memorial': case 'monument': case 'wayside_memorial':
       // Les questions du monument aux morts parlent de 1914-1918 : un mémorial qui porte un autre nom a les siennes

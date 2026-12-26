@@ -154,3 +154,7 @@ test('« Un autre » montre d’autres questions, remplacer une étape garde cel
   assert.deepEqual(c.slice(1).map((i) => i.jouer.q), a.slice(1).map((i) => i.jouer.q));
   assert.equal(new Set(c.map((i) => i.jouer.q)).size, l.length);
 });
+test('le secours par Wikipédia ne fait pas chercher un lieu disparu', () => {
+  const l = depuisWikipedia([{ nom: 'Église Saint-Étienne de Lyon', detail: 'église détruite de Lyon', lat: 45.7, lon: 4.8 }, { nom: 'Palais archiépiscopal de Lyon', detail: 'palais épiscopal situé à Lyon', lat: 45.7, lon: 4.8 }, { nom: 'Hôtel de Gadagne', detail: '', lat: 45.7, lon: 4.8 }]);
+  assert.deepEqual(l.map((x) => x.genre), ['demeure', 'hotel']);
+});
