@@ -22,7 +22,9 @@ import { ongletPlan } from './plan.js';
 import { ongletQuetes, ongletSac, ongletAide } from './onglets.js';
 import { albumDe } from './photos.js';
 import { gpsDe } from './gps.js';
-import { aDesLieux } from './ecran-carte.js';
+import { aDesLieux, remplirCarte } from './ecran-carte.js';
+import { guetter } from './surprises.js';
+import { suiviDe, partage } from './suivi.js';
 import { lancerSimulation, photoSansCamera } from './simulateur.js';
 import * as M from './partie.js';
 import config from '../../config.js';
@@ -158,7 +160,7 @@ function preparer({ P, medias, source }) {
       local.ecrire(cleLocale, null);
       demarrer();
     },
-    fermer() { nettoyerPage?.(); nettoyerPage = null; jeu.carte?.fermer(); jeu.gps?.fermer(); jeu.garder.vite(); seTaire(); jeu.lampe?.(); clearInterval(jeu.horloge); if (mene()) local.ecrire(`onglet.${cleLocale}`, null); },
+    fermer() { nettoyerPage?.(); nettoyerPage = null; jeu.carte?.fermer(); jeu.finGuet?.(); jeu.suivi?.fermer(); jeu.gps?.fermer(); jeu.garder.vite(); seTaire(); jeu.lampe?.(); clearInterval(jeu.horloge); if (mene()) local.ecrire(`onglet.${cleLocale}`, null); },
   };
   jeu.garder = differer(() => jeu?.sauver(), 150);
   if (!document.hidden) mener();
@@ -185,6 +187,7 @@ function lancer(choix) {
   mener();
   jeu.partie = M.nouvellePartie(jeu.P, choix);
   jeu.partie.membres = choix.membres;
+  if (choix.suivi != null) jeu.partie.suivi = choix.suivi;
   const premiere = jeu.essai && frag.etape && M.etapeDe(jeu.P, frag.etape) ? frag.etape : null;
   if (premiere) M.ouvrir(jeu.P, jeu.partie, premiere); else M.commencer(jeu.P, jeu.partie);
   jeu.sauver();
@@ -224,6 +227,9 @@ addEventListener('storage', (e) => { if (jeu?.partie && e.key === `rallye.onglet
 function entrer() {
   jeu.album = albumDe(jeu);
   jeu.gps = gpsDe(jeu);
+  jeu.suivi = suiviDe(jeu);
+  jeu.suivi.veiller();
+  guetterSurprises();
   jeu.gps.veiller();
   jeu.lampe = garderAllume();
   menage(local.cles('partie.').map((c) => local.lire(c)?.source?.p).filter(Boolean));
@@ -233,8 +239,13 @@ function entrer() {
   if (jeu.codeRecu) { const c = jeu.codeRecu; const e = M.etapeDe(jeu.P, jeu.partie.courante); if (!e || e.code !== c) recevoirCode(c); }
   brancherDirect();
   verifierVersion();
-  jeu.horloge = setInterval(() => { heureLimite(); rattraper(); }, 30000);
+  jeu.horloge = setInterval(() => { heureLimite(); rattraper(); jeu?.suivi?.battre(); }, 30000);
   setTimeout(() => jeu?.album?.vider(), 1500);
+}
+/* Une surprise trouvée : elle apparaît sur la carte et dans le sac */
+function guetterSurprises() {
+  jeu.finGuet?.();
+  jeu.finGuet = guetter(jeu, () => { remplirCarte(jeu); if (jeu.onglet === 'sac') dessiner({ haut: false }); });
 }
 addEventListener('online', () => { rattraper(); verifierVersion(); });
 let vueLe = Date.now();
@@ -254,6 +265,7 @@ function entete() {
   if (!el) return;
   const { P, partie } = jeu, b = M.bilan(P, partie);
   el.replaceChildren(h('div', { class: 'entete-ligne' }, h('span', { class: 'entete-equipe', style: partie.equipe.nom ? { '--equipe': M.COULEURS_EQUIPE[partie.equipe.couleur]?.[0] } : null }, partie.equipe.nom ? h('i') : emblemeDe(jeu, 24), h('b', partie.equipe.nom || P.titre)), P.options.points ? h('span', { class: 'entete-points' }, h('b', b.total), tn(b.total, 'point', 'points')) : '',
+    partage(jeu) && h('button', { type: 'button', class: 'entete-suivi', title: t('L’organisateur vous voit sur sa carte'), 'aria-label': t('L’organisateur vous voit sur sa carte'), onclick: () => jeu.aller('aide') }, icone('map-pin', 17)),
     h('button', { type: 'button', class: 'btn rond discret petit', 'aria-label': estMuet() ? t('Remettre le son') : t('Couper le son'), 'aria-pressed': String(estMuet()), onclick: () => { regler(!estMuet()); entete(); } }, icone(estMuet() ? 'volume-x' : 'volume-2', 22))),
   h('div', { class: ['carton', partie.ordre.length > 12 && 'serre'], style: { '--cols': colonnes(partie.ordre.length) }, role: 'img', 'aria-label': t('{n} étapes validées sur {total}', { n: b.faites, total: partie.ordre.length }) }, partie.ordre.map((id, i) => { const s = partie.etapes[id]?.etat; return h('span', { class: ['case-carton', s === 'faite' && 'fait', (s === 'passee' || s === 'impossible') && 'passe', partie.courante === id && !jeu.finie(id) && 'ici'] }, s === 'faite' ? pince(i, 22) : h('i', i + 1)); })));
 }
@@ -320,6 +332,8 @@ function allerA(id) {
   jeu.partie.fin = null;
   if (jeu.finie(id)) { const s = jeu.partie.etapes[id]; Object.assign(s, { etat: 'nouvelle', reponses: {}, donnees: {}, points: 0 }); }
   M.ouvrir(jeu.P, jeu.partie, id);
+  guetterSurprises();
+  jeu.suivi.veiller();
   jeu.onglet = 'etape';
   jeu.sauver();
   evenement('etape');
@@ -338,6 +352,8 @@ function terminer(direct) {
   if (!direct && M.enigmeFinale(P) && !partie.finale?.fait) { partie.finale ||= { erreurs: 0, donnees: {} }; jeu.sauver(); return dessiner(); }
   partie.fin = Date.now();
   jeu.vientDeFinir = true;
+  jeu.suivi.finir();
+  jeu.finGuet?.();
   jeu.gps.veiller();
   jeu.sauver();
   evenement('fin');
@@ -369,13 +385,14 @@ async function brancherDirect() {
   const { P } = jeu, moi = jeu;
   jeu.direct?.fermer();
   jeu.direct = null;
-  if (!jeu.pub || jeu.discret || !(P.options.direct || (P.options.photos === 'organisateur' && P.options.envoi !== 'drive')) || P.fiche.public) return;
+  if (!jeu.pub || jeu.discret || !(P.options.direct || partage(jeu) || (P.options.photos === 'organisateur' && P.options.envoi !== 'drive')) || P.fiche.public) return;
   try {
     const m = await import('../services/direct.js');
     const d = await m.ouvrirDirect({ id: P.id, cle: jeu.pub.cle, depuis: Math.floor(Math.max(jeu.partie.debut, Date.now() - 6 * 3600000) / 1000), surMessage: (x) => jeu === moi && recevoirCommande(x) });
     if (jeu !== moi || !mene()) return d.fermer();
     jeu.direct = d;
     evenement('ici');
+    jeu.suivi.battre();
     jeu.album.vider();
     renvoyerPreuves();
   } catch (e) { console.warn('Direct indisponible', e); }
@@ -464,6 +481,8 @@ async function verifierVersion() {
   jeu.carte?.fermer();
   jeu.carte = null;
   jeu.dehors = aDesLieux(jeu.P);
+  guetterSurprises();
+  jeu.suivi.veiller();
   M.mettreAJour(jeu.P, jeu.partie);
   jeu.album = albumDe(jeu);
   if (!jeu.partie.courante) M.commencer(jeu.P, jeu.partie);

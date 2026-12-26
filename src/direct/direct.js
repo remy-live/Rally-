@@ -17,6 +17,8 @@ import { nomDe } from '../jeu/photos.js';
 import { ouvrirDirect } from '../services/direct.js';
 import { listerDuScript, lireDuScript, adresseScriptOk, motLecture, retenirLecture } from '../services/reception.js';
 import { QUETES } from '../quetes/catalogue.js';
+import { ecranBilan } from './bilan.js';
+import { carteEquipes } from './carte.js';
 import { spectaclePodium, spectacleDiaporama, spectacleVote } from './spectacle.js';
 
 const page = $('#app');
@@ -57,15 +59,16 @@ async function ouvrir(f, { P, medias }) {
     f, P, medias, pub: { id: f.p, cle: f.k, depot: f.d, drive: f.g }, onglet: 'equipes', direct: null, etat: 'attente',
     D: { id: P.id, equipes: {}, preuves: {}, photos: {}, envoyes: {}, votes: {}, ...garde },
     media: (id) => medias[id] || null, adresse, tri, total, equipe: (i) => T.D.equipes[i], commander, preuvesDe, dessiner, garder: null, donnerPoints,
-    fermer() { T.garder.vite(); T.direct?.fermer(); clearInterval(T.horloge); T.lampe(); },
+    fermer() { T.carte?.fermer(); T.garder.vite(); T.direct?.fermer(); clearInterval(T.horloge); T.lampe(); },
   });
+  if (P.options.suivi) T.carte = carteEquipes(T, { toucher: (i) => (T.D.equipes[i] ? actionsEquipe(i) : null) });
   T.garder = differer(() => ecrire('tableaux', { ...T.D, date: Date.now() }).catch(() => {}), 400);
   document.title = `Tableau de bord · ${P.titre}`;
   for (const x of (await photosDe(`orga.${P.id}`).catch(() => [])) || []) T.D.photos[x.id] && adresseDe(x.id, x.mime, x.donnees);
   cadre();
   T.direct = await ouvrirDirect({ id: P.id, cle: f.k, surMessage: recevoir, surEtat: (e) => { T.etat = e; entete(); } }).catch(() => null);
   if (P.options.envoi === 'drive' && adresseScriptOk(P.options.urlEnvoi)) relever();
-  T.horloge = setInterval(() => { if (T?.onglet === 'equipes') dessinerEquipes(); if (P.options.envoi === 'drive') relever(); rattraper(); }, 30000);
+  T.horloge = setInterval(() => { if (T?.onglet === 'equipes') dessinerEquipes(); else if (T?.onglet === 'carte') dessinerCarte(); if (P.options.envoi === 'drive') relever(); rattraper(); }, 30000);
   rattraper();
 }
 
@@ -83,6 +86,7 @@ async function recevoir(m, { t, fichier }) {
     if (m.a === 'impossible' && Date.now() - t < 600000) message(`${m.r.n} signale une étape impossible : ${T.P.etapes[m.x]?.nom || 'étape précédente'}.`, { type: 'erreur', duree: 8000 });
   } else if (m.t === 'x') D.preuves[`${m.i}.${m.o}.${m.ref}`] = { ...m, t };
   else if (m.t === 'p' && m.id) { if (!D.photos[m.id]) { D.photos[m.id] = { ...m, t, url: fichier, etat: 'attente' }; telecharger(m.id); } }
+  else if (m.t === 'g') { if (!T.carte || !m.i) return; T.carte.recevoir(m, t); if (T.onglet === 'carte') rafraichir(); return; } // jamais enregistré
   else if (m.t === 'v') { const v = D.votes[m.v]; if (v?.ouvert) { v.voix[m.i] = m.c; T.surVoix?.(v); } }
   else return;
   T.garder();
@@ -175,7 +179,7 @@ function detail(i) {
 }
 
 /* ---------- Écrans ---------- */
-const ONGLETS = [['equipes', 'users', 'Équipes'], ['photos', 'images', 'Photos'], ['spectacle', 'presentation', 'Spectacle']];
+const ONGLETS = [['equipes', 'users', 'Équipes'], ['carte', 'map', 'Carte'], ['photos', 'images', 'Photos'], ['spectacle', 'presentation', 'Spectacle'], ['bilan', 'chart-column', 'Bilan']];
 function cadre() { page.replaceChildren(h('header', { class: 'barre' }), h('main', { class: 'tableau' }), h('nav', { class: 'rubriques' })); dessiner(); }
 function entete() {
   const s = { ouvert: ['radio', 'En direct', 'ok'], attente: ['radio', 'Connexion…', ''], coupe: ['wifi-off', 'Reconnexion…', 'ko'] }[T.etat] || ['radio', '', ''];
@@ -187,20 +191,24 @@ function plus() {
     { icone: 'message-circle', texte: 'Message à toutes les équipes', faire: () => ecrireMessage('*') },
     { icone: 'flag', texte: 'Terminer toutes les parties', faire: async () => { if (await confirmer('Toutes les équipes verront leur écran de fin.', { titre: 'Fin du rallye', ok: 'Terminer' })) commander('*', 'terminer'); } },
     { icone: 'table', texte: 'Exporter le classement', aide: 'Un fichier .csv pour Excel', faire: exporter },
-    { icone: 'rotate-ccw', texte: 'Vider le tableau', aide: 'Avant une nouvelle partie', danger: true, faire: async () => { if (!(await confirmer('Les scores et les photos reçus seront effacés de cet appareil.', { titre: 'Vider le tableau', ok: 'Vider', danger: true }))) return; for (const x of (await photosDe(`orga.${T.P.id}`)) || []) await effacer('photos', x.id); Object.assign(T.D, { equipes: Object.fromEntries(Object.entries(T.D.equipes).map(([k, e]) => [k, { ...e, retiree: true }])), preuves: {}, photos: Object.fromEntries(Object.keys(T.D.photos).map((k) => [k, { etat: 'effacee' }])), envoyes: {}, votes: {} }); T.garder(); dessiner(); } },
+    { icone: 'rotate-ccw', texte: 'Vider le tableau', aide: 'Avant une nouvelle partie', danger: true, faire: async () => { if (!(await confirmer('Les scores et les photos reçus seront effacés de cet appareil.', { titre: 'Vider le tableau', ok: 'Vider', danger: true }))) return; for (const x of (await photosDe(`orga.${T.P.id}`)) || []) await effacer('photos', x.id); Object.assign(T.D, { equipes: Object.fromEntries(Object.entries(T.D.equipes).map(([k, e]) => [k, { ...e, retiree: true }])), preuves: {}, photos: Object.fromEntries(Object.keys(T.D.photos).map((k) => [k, { etat: 'effacee' }])), envoyes: {}, votes: {} }); T.carte?.oublier(); T.garder(); dessiner(); } },
   ]);
 }
 function exporter() {
-  const l = [['Rang', 'Équipe', 'Points', 'Étapes', 'Erreurs', 'Indices', 'Quêtes', 'Durée (min)', ...T.P.etapes.map((e, i) => `${i + 1}. ${e.nom}`)], ...tri().map((i, k) => { const r = T.D.equipes[i].r; return [k + 1, r.n, total(i), r.f, r.e, r.h, r.q, Math.round(r.d / 60), ...T.P.etapes.map((_, j) => r.r[j]?.[1] ?? '')]; })];
+  const l = [['Rang', 'Équipe', 'Points', 'Étapes', 'Erreurs', 'Indices', 'Quêtes', 'Durée (min)', ...T.P.etapes.map((e, i) => `${i + 1}. ${e.nom}`), ...T.P.etapes.map((e, i) => `${i + 1}. minutes`)], ...tri().map((i, k) => { const r = T.D.equipes[i].r; return [k + 1, r.n, total(i), r.f, r.e, r.h, r.q, Math.round(r.d / 60), ...T.P.etapes.map((_, j) => r.r[j]?.[1] ?? ''), ...T.P.etapes.map((_, j) => { const s = r.r[j]; return s && (s[4] || s[5]) ? String(Math.round(((s[4] || 0) + (s[5] || 0)) / 6) / 10).replace('.', ',') : ''; })]; })];
   const csv = '\ufeff' + l.map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   donnerFichiers([new File([csv], `classement-${nomFichier(T.P.titre)}.csv`, { type: 'text/csv' })], T.P.titre);
 }
 function dessiner() {
   if (!T || $('dialog.spectacle')) return;
   entete();
-  $('.rubriques', page).replaceChildren(...ONGLETS.map(([k, i, t]) => h('button', { type: 'button', class: T.onglet === k ? 'on' : '', onclick: () => { T.onglet = k; dessiner(); scrollTo(0, 0); } }, icone(i, 23), h('span', t), k === 'photos' && Object.values(T.D.photos).some((p) => p.etat === 'ici' && !p.vue) && h('i', { class: 'puce' }))));
-  ({ equipes: dessinerEquipes, photos: dessinerPhotos, spectacle: dessinerSpectacle })[T.onglet]();
+  $('.rubriques', page).replaceChildren(...ONGLETS.filter(([k]) => k !== 'carte' || T.carte).map(([k, i, t]) => h('button', { type: 'button', class: T.onglet === k ? 'on' : '', onclick: () => { T.onglet = k; dessiner(); scrollTo(0, 0); } }, icone(i, 23), h('span', t), k === 'photos' && Object.values(T.D.photos).some((p) => p.etat === 'ici' && !p.vue) && h('i', { class: 'puce' }))));
+  $('.tableau', page).classList.toggle('large', T.onglet === 'carte');
+  ({ equipes: dessinerEquipes, carte: dessinerCarte, photos: dessinerPhotos, spectacle: dessinerSpectacle, bilan: dessinerBilan })[T.onglet]();
 }
+const dessinerCarte = () => T.carte.dessiner($('.tableau', page));
+/* Pour la prochaine fois : ce qui a bloqué, étape par étape */
+function dessinerBilan() { $('.tableau', page).replaceChildren(ecranBilan(T.P, tri().map((i) => T.D.equipes[i].r))); }
 function dessinerEquipes() {
   const z = $('.tableau', page), l = tri(), P = T.P, max = Math.max(1, ...l.map(total));
   if (!z) return;

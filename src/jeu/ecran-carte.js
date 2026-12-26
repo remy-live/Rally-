@@ -11,10 +11,11 @@ import { carteJeu } from './carte-jeu.js';
 import { feuille } from './feuille.js';
 import { etapesDuPlan, cadreAuto } from './plan.js';
 import { nomDe } from './photos.js';
+import { surprisesCarte, ouvrirSurprise } from './surprises.js';
 import * as M from './partie.js';
 
 /* Y a-t-il quelque chose à montrer sur une carte ? */
-export const aDesLieux = (P) => P.etapes.some((e) => e.position) || !!P.trace || !!P.options.rendezVous?.position;
+export const aDesLieux = (P) => P.etapes.some((e) => e.position) || !!P.trace || !!P.options.rendezVous?.position || (P.surprises || []).some((s) => s.position);
 const tousLesPoints = (P) => [...P.etapes.map((e) => e.position), P.options.rendezVous?.position, ...pointsDe(P.trace)].filter(Boolean);
 
 /* La carte de la partie, fabriquée au premier besoin */
@@ -23,7 +24,7 @@ function laCarte(jeu) {
   const { P } = jeu, c = cadreAuto(tousLesPoints(P)), image = P.plan && jeu.media(P.plan.media);
   jeu.carte = carteJeu({
     depart: P.options.rendezVous?.position || { lat: (c.nord + c.sud) / 2, lon: (c.ouest + c.est) / 2 }, plan: image && { ...P.plan, image }, simulee: !!jeu.simu, ecouter: jeu.gps.ecouter,
-    surEtape: (id) => jeu.choisirEtape?.(id), surPhoto: (id) => voirPhoto(jeu, id),
+    surEtape: (id) => jeu.choisirEtape?.(id), surPhoto: (id) => voirPhoto(jeu, id), surSurprise: (id) => ouvrirSurprise(jeu, id),
   });
   if (!jeu.partie.fin) jeu.carte.outils.append(h('button', { type: 'button', class: 'cj-btn cj-photo-bouton', 'aria-label': t('Prendre une photo'), title: t('Prendre une photo'), onclick: () => photoLibre(jeu) }, icone('camera', 28)));
   return jeu.carte;
@@ -34,7 +35,7 @@ export function remplirCarte(jeu) {
   if (!carte) return;
   const etapes = etapesDuPlan(jeu).map(({ e, n }) => { const ici = partie.courante === e.id && partie.etapes[e.id]?.etat === 'aller'; return { id: e.id, nom: e.nom, p: e.position, n: (ici && P.habillage?.symbole) || n, fait: jeu.finie(e.id), ici, zone: ici ? e.position.rayon || 25 : 0, toucher: P.options.ordre === 'libre' && !partie.courante && !jeu.finie(e.id) }; });
   if (rv) etapes.unshift({ id: '', p: rv, n: '⚑', drapeau: true });
-  carte.montrer({ etapes, trace: pointsDe(P.trace), pas: jeu.gps.pas });
+  carte.montrer({ etapes, trace: pointsDe(P.trace), pas: jeu.gps.pas, surprises: surprisesCarte(jeu) });
   jeu.album.toutes().then((l) => jeu.carte === carte && carte.montrer({ photos: l.filter((x) => x.lat != null && x.prete && x.mini).map((x) => ({ id: x.id, p: { lat: x.lat, lon: x.lon }, url: x.mini })) }));
 }
 

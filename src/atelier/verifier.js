@@ -79,6 +79,13 @@ export async function verifierParcours(P) {
   if (trace.length > 1) gps.forEach((e) => { const d = surTrace(trace, e.position).ecart; if (d > 80) dire('attention', `${nomEtape(P, e)} est à ${Math.round(d / 10) * 10} m du tracé à suivre : refaites-le, ou déplacez l’étape.`, { etape: e.id }); });
   gps.forEach((a, i) => gps.slice(i + 1).forEach((b) => { const d = distance(a.position, b.position); if (d < 30) dire('attention', `${nomEtape(P, a)} et ${nomEtape(P, b)} sont à ${Math.round(d)} m l’une de l’autre : le GPS ne les distinguera pas. Mettez un QR.`, { etape: b.id }); }));
 
+  P.surprises.forEach((s, i) => {
+    const n = `Surprise ${i + 1}${s.nom ? ` « ${s.nom} »` : ''}`, ou = { surprise: s.id };
+    if (!s.position) dire('attention', `${n} n’est pas placée sur la carte : personne ne la verra.`, ou);
+    else if (!s.texte.trim() && !s.image && !s.son) dire('attention', `${n} est vide : ajoutez un texte, une image ou un son.`, ou);
+    if (s.lien && !lienSur(s.lien)) dire('attention', `${n} : le lien est incomplet (il doit commencer par https://).`, ou);
+  });
+  if (O.suivi && P.fiche.public) dire('bloque', 'Un rallye public ne peut pas suivre les équipes sur la carte.', { section: 'reglages' });
   for (const q of P.quetes) {
     const ou = { quete: q.id }, n = `Quête « ${q.nom || QUETES[q.type]?.nom || '?'} »`;
     if (!QUETES[q.type]) { dire('bloque', `${n} : type inconnu.`, ou); continue; }

@@ -226,6 +226,7 @@ export function resumer(P, partie) {
     s: partie.ordre.map((id) => P.etapes.findIndex((e) => e.id === id)),
     t: P.etapes.map((e) => { const s = partie.etapes[e.id]; return s ? [LETTRE[s.etat] || 'n', s.points || 0, s.erreurs || 0, s.indices || 0, s.choix ?? -1, Math.round(((s.fin || s.debut || partie.debut) - partie.debut) / 1000)] : 0; }),
     q: P.quetes.map((q) => { const s = partie.quetes[q.id]; return s && s.part ? [Math.round(s.part * 100), s.etat === 'faite' ? 1 : 0] : 0; }),
+    u: (P.surprises || []).map((s, k) => (partie.surprises?.[s.id] ? k : -1)).filter((k) => k >= 0),
     a: partie.ajustements.reduce((t, a) => t + a.points, 0), b: parDirect(partie), z: partie.finale ? [partie.finale.points || 0, partie.finale.fait ? 1 : 0] : 0,
   };
 }
@@ -241,6 +242,7 @@ export function restaurer(P, r) {
     partie.etapes[id(k)] = { etat: MOT[x[0]] || 'nouvelle', points: x[1], erreurs: x[2], indices: x[3], choix: x[4] >= 0 ? x[4] : undefined, rates: 0, reponses: {}, debut: partie.debut, fin: 'fpi'.includes(x[0]) ? partie.debut + x[5] * 1000 : undefined };
   });
   (r.q || []).forEach((x, k) => { const q = P.quetes[k]; if (x && q) partie.quetes[q.id] = { etat: x[1] ? 'faite' : 'commencee', part: x[0] / 100, points: Math.round((+q.bonus || 0) * x[0] / 100), donnees: {} }; });
+  (r.u || []).forEach((k) => { const s = P.surprises?.[k]; if (s) (partie.surprises ||= {})[s.id] = partie.debut; });
   if (r.b) partie.ajustements.push({ points: r.b, motif: 'organisateur', d: 1 });
   if (r.a - (r.b || 0)) partie.ajustements.push({ points: r.a - (r.b || 0), motif: 'Repris de l’autre téléphone' });
   if (r.z) partie.finale = { points: r.z[0], fait: !!r.z[1] };
@@ -252,8 +254,10 @@ const parDirect = (partie) => partie.ajustements.filter((a) => a.d).reduce((t, a
 /* Ce que lit l'organisateur : juste de quoi classer */
 export function resultat(P, partie) {
   const b = bilan(P, partie);
-  return { i: partie.id, n: partie.equipe.nom, c: partie.equipe.couleur, k: partie.equipe.numero, p: b.total, m: b.max, f: b.faites, e: b.erreurs, h: b.indices, q: b.quetesFaites, d: Math.round(b.duree / 1000), z: partie.fin ? 1 : 0, a: parDirect(partie), r: P.etapes.map((e) => { const s = partie.etapes[e.id]; return s ? [LETTRE[s.etat] || 'n', s.points || 0, s.erreurs || 0] : 0; }) };
+  return { i: partie.id, n: partie.equipe.nom, c: partie.equipe.couleur, k: partie.equipe.numero, p: b.total, m: b.max, f: b.faites, e: b.erreurs, h: b.indices, q: b.quetesFaites, d: Math.round(b.duree / 1000), z: partie.fin ? 1 : 0, a: parDirect(partie), r: P.etapes.map((e) => { const s = partie.etapes[e.id]; return s ? [LETTRE[s.etat] || 'n', s.points || 0, s.erreurs || 0, s.indices || 0, ...temps(s)] : 0; }) };
 }
+/* Combien de secondes pour trouver l'endroit, puis sur l'épreuve. Sert au bilan du créateur. */
+const temps = (s) => { const sec = (a, b) => (a && b && b > a ? Math.min(35999, Math.round((b - a) / 1000)) : 0); return s.arrivee ? [sec(s.debut, s.arrivee), sec(s.arrivee, s.fin)] : s.etat === 'aller' ? [0, 0] : [0, sec(s.debut, s.fin)]; };
 
 /* Heure limite « 16:30 » → minutes restantes (négatif si dépassée) ; null sans heure limite */
 export function minutesRestantes(P, partie, maintenant = new Date()) {

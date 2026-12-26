@@ -6,6 +6,8 @@ import { confettis } from '../noyau/animations.js';
 import { QUETES, chargerQuete } from '../quetes/catalogue.js';
 import { agrandir } from '../noyau/zoom.js';
 import { photoLibre, voirPhoto } from './ecran-carte.js';
+import { carteSurprises } from './surprises.js';
+import { suiviPrevu } from './suivi.js';
 import { qrSvg } from '../noyau/qr.js';
 import { compacter } from '../noyau/paquet.js';
 import { lienJouer } from '../noyau/liens.js';
@@ -84,12 +86,14 @@ export function ongletSac(jeu, zone) {
   if (s.morceaux.length) zone.append(h('section', { class: 'carte' }, h('h3', t('Morceaux du code')), h('div', { class: 'tuiles' }, s.morceaux.map((m) => h('span', { class: 'tuile', title: m.etape.nom }, m.texte)))));
   if (s.lettres.length) zone.append(h('section', { class: 'carte' }, h('h3', t('Lettres')), h('div', { class: 'tuiles' }, s.lettres.map((l) => h('span', { class: 'tuile' }, l)))));
   if (s.indices.length) zone.append(h('section', { class: 'carte' }, h('h3', t('Indices gagnés')), h('ul', { class: 'indices-gagnes' }, s.indices.map((i) => h('li', i.texte)))));
+  const trouvailles = carteSurprises(jeu);
+  if (trouvailles) zone.append(trouvailles);
   const g = h('div', { class: 'album' }), titre = h('h3', t('Vos photos')), boite = h('section', { class: 'carte', hidden: true }, titre, g);
   zone.append(boite);
   const rien = h('div', { class: 'vide' }, icone('backpack', 40), h('p', t('Vide pour l’instant. Objets, indices et photos arriveront ici.'))), prendre = !partie.fin && bouton(t('Prendre une photo'), { icone: 'camera', classe: 'secondaire', onclick: () => photoLibre(jeu) });
   jeu.album.toutes().then(async (l) => {
     const u = l.filter((x) => x.prete);
-    if (vide && !u.length) return zone.append(rien, prendre || '');
+    if (vide && !trouvailles && !u.length) return zone.append(rien, prendre || '');
     if (!u.length) return zone.append(prendre || '');
     boite.hidden = false;
     for (const x of u) { const a = await jeu.album.adresse(x.id); if (a) g.append(h('button', { type: 'button', onclick: () => voirPhoto(jeu, x.id) }, h('img', { src: a, alt: '', loading: 'lazy' }))); }
@@ -118,6 +122,7 @@ export function ongletAide(jeu, zone) {
   if (o.contact) l.append(h('a', { class: 'menu-item', href: /^https?:/.test(o.contact) ? o.contact : `mailto:${o.contact}?subject=${encodeURIComponent(`${P.titre}${dp()}${t('un problème')}`)}&body=${encodeURIComponent(e ? `${t('Étape')}${dp()}${e.nom}\n\n` : '')}`, target: '_blank', rel: 'noopener' }, icone('triangle-alert', 24), h('span', h('b', t('Signaler un problème')), h('small', t('Au créateur de ce rallye')))));
   l.append(ligne('images', t('Envoyer mes photos'), t('Par message ou AirDrop, si l’envoi automatique échoue'), async () => { if (!(await jeu.album.partager())) message(t('Aucune photo pour l’instant.')); }));
   if (jeu.pub) l.append(ligne('smartphone', t('Continuer sur un autre téléphone'), t('Batterie à plat ? Scannez ce QR avec l’autre téléphone.'), () => transfert(jeu)));
+  if (suiviPrevu(jeu) && !partie.fin) { const oui = partie.suivi === true; l.append(ligne('map-pin', oui ? t('Ne plus être vus sur la carte') : t('Être vus sur la carte de l’organisateur'), oui ? t('L’organisateur voit où est votre équipe') : t('Pour qu’il puisse vous retrouver. Jusqu’à la fin du rallye.'), () => { jeu.suivi.regler(!oui); message(oui ? t('Votre point est effacé de la carte.') : t('L’organisateur vous voit sur sa carte.'), { type: 'succes' }); jeu.dessiner(); jeu.entete(); })); }
   const son = ligne(estMuet() ? 'volume-x' : 'volume-2', estMuet() ? t('Remettre le son') : t('Couper le son'), '', () => { regler(!estMuet()); jeu.dessiner(); jeu.entete(); });
   l.append(son);
   if (jeu.brut.traductions?.en || jeu.brut.langue === 'en') l.append(ligne('languages', langueActive() === 'en' ? 'Français' : 'English', langueActive() === 'en' ? 'Jouer en français' : 'Play in English', () => jeu.changerLangue(langueActive() === 'en' ? 'fr' : 'en')));

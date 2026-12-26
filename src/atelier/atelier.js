@@ -1,7 +1,7 @@
 /* L'Atelier : la liste des rallyes, puis l'éditeur (étapes, carte, quêtes, fin, réglages), sur téléphone comme sur ordinateur. */
 import { h, $, icone, bouton, message, menu, dialogue, confirmer, surveillerErreurs, identifiant, attendre } from '../noyau/dom.js';
 import { lireTout, lire, proteger, enMemoire, local } from '../noyau/stockage.js';
-import { REGLAGES, nouveauParcours, nouvelleEtape } from '../noyau/format.js';
+import { REGLAGES, nouveauParcours, nouvelleEtape, nouvelleSurprise } from '../noyau/format.js';
 import { logo, repere } from '../noyau/dessins.js';
 import { quand, poidsTexte } from '../noyau/texte.js';
 import { estTelephone, estIphone, estInstallee, lireFragment, adressesParcours } from '../noyau/liens.js';
@@ -121,7 +121,8 @@ async function ouvrirEditeur(id) {
   let carte = null, carteEnCours = null;
   A = {
     projet, vue: { section: 'etapes', etape: large.matches ? projet.P.etapes[0]?.id || null : null, quete: null },
-    dessiner, ouvrirEtape, enleverEtape, ajouterEtape, tester, allerAuProbleme, accepterDepot,
+    dessiner, ouvrirEtape, enleverEtape, ajouterEtape, ajouterSurprise, ouvrirSurprise, tester, allerAuProbleme, accepterDepot,
+    deplacerSurprise(sid, p) { projet.changer((P) => { const s = P.surprises.find((x) => x.id === sid); s.position = { ...p, rayon: s.position?.rayon || 30 }; }); dessiner(); message('Surprise déplacée.', { type: 'succes', duree: 1800 }); },
     banque: (e) => ouvrirBanque(A, e), rangerDansBanque: rangerEtape,
     deplacer(eid, p) { projet.changer(() => { const e = projet.etape(eid); e.position = { lat: p.lat, lon: p.lon, rayon: e.position?.rayon || 25 }; }); dessiner(); message('Étape déplacée.', { type: 'succes', duree: 1800 }); },
     placer: (depart, titre) => choisirPoint({ depart, titre, centre: projet.P.etapes.map((e) => e.position).filter(Boolean).pop() || projet.P.options.rendezVous?.position || dernierePosition(), autres: projet.P.etapes.map((e, i) => e.position && { ...e.position, n: i + 1 }).filter(Boolean) }),
@@ -227,6 +228,12 @@ async function ouvrirEditeur(id) {
     if (wiki) resume(wiki).then((r) => { const x = projet.etape(e.id); if (r && x && !x.explication && A === moi) { projet.noter(() => { x.explication = r.texte; x.note = `${x.note ? x.note + '\n' : ''}Texte tiré de Wikipédia (${r.url}), à réécrire avec vos mots.`; }); dessiner(); message('L’explication vient de Wikipédia : réécrivez-la avec vos mots.', { duree: 5000 }); } }).catch(() => {});
     return e.id;
   }
+  function ajouterSurprise(champs) { const s = nouvelleSurprise(champs); projet.changer((P) => P.surprises.push(s)); ouvrirSurprise(s.id); }
+  function ouvrirSurprise(sid) {
+    Object.assign(A.vue, { section: 'quetes', surprise: sid });
+    dessiner();
+    setTimeout(() => fiche.querySelector(`[data-surprise="${sid}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+  }
   function enleverEtape(eid) {
     const k = projet.P.etapes.findIndex((e) => e.id === eid);
     projet.changer((P) => { const [e] = P.etapes.splice(k, 1); P.corbeille.unshift(e); });
@@ -234,7 +241,7 @@ async function ouvrirEditeur(id) {
     dessiner();
     message('Étape mise à la corbeille.', { action: 'Annuler', surAction: () => projet.annuler() });
   }
-  function allerAuProbleme(x) { if (x.etape) ouvrirEtape(x.etape); else { A.vue.section = x.quete ? 'quetes' : x.section === 'etapes' ? 'etapes' : x.section; if (x.quete) A.vue.quete = x.quete; dessiner(); } }
+  function allerAuProbleme(x) { if (x.etape) ouvrirEtape(x.etape); else { A.vue.section = x.quete || x.surprise ? 'quetes' : x.section === 'etapes' ? 'etapes' : x.section; if (x.quete) A.vue.quete = x.quete; if (x.surprise) return ouvrirSurprise(x.surprise); dessiner(); } return undefined; }
 
   /* ---------- Répéter : la vraie page des joueurs, avec une position simulée ---------- */
   async function tester(eid, quoi) {

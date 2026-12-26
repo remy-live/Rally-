@@ -16,14 +16,14 @@ const BLEU = '#1e78d6';
 
 /* depart : où regarder tant qu'on n'a pas de position. plan : { image, nord, sud, est, ouest, credit } ou rien.
    ecouter : (surPosition) => arrêt. simulee : la position se commande d'ici. */
-export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, surPhoto }) {
+export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, surPhoto, surEquipe, surSurprise }) {
   let ici = simulee ? simulation() || depart : null, vu = ici, regard = null, suit = !!ici; // vu : la position affichée, qui glisse d'une mesure à l'autre
   let centre = { lat: depart.lat, lon: depart.lon };
   const tour0 = TERRE * Math.cos(depart.lat * RAD);
   let L = 0, H = 0, monde = tour0 / 0.7; // largeur du monde entier, en pixels : c'est le zoom
   let marges = { bas: 0, gauche: 0 }, geste = 'bouger', aCadrer = null;
   let mouvement = null, vise = null, image = 0, avant = 0, envoi = 0, moi = false, carte = null;
-  let couleur = '#8e1f74', etapes = [], reperes = [], photos = [], pins = [], trace = null, pas = null;
+  let couleur = '#8e1f74', etapes = [], reperes = [], photos = [], pins = [], equipes = [], jetons = [], surprises = [], etoiles = [], trace = null, pas = null;
   const metres = () => (TERRE * Math.cos(centre.lat * RAD)) / monde; // par pixel
   const milieu = () => [(L + marges.gauche) / 2, (H - marges.bas) / 2]; // de la partie visible
 
@@ -67,6 +67,8 @@ export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, sur
       if (k > 1) { pointe.hidden = false; poser(pointe, mx + dx / k, my + dy / k, ` rotate(${Math.atan2(dy, dx) / RAD + 90}deg)`); }
     });
     pins.forEach((r, i) => poser(r, ...xy(photos[i].p)));
+    jetons.forEach((r, i) => poser(r, ...xy(equipes[i].p)));
+    etoiles.forEach((r, i) => poser(r, ...xy(surprises[i].p)));
     const m = metres(), n = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000].findLast((x) => x / m < 110) || 5;
     barre.style.width = `${n / m}px`;
     if (mesure.dataset.n !== String(n)) { mesure.dataset.n = n; mesure.textContent = distanceTexte(n); }
@@ -344,7 +346,8 @@ export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, sur
       if (r.fige != null) el.classList.toggle('figee', r.fige);
       rendre();
     },
-    /* etapes : { id, p, n, fait, ici, zone, muet }. photos : { id, p, url }. trace : des points. pas : () => segments. */
+    /* etapes : { id, p, n, fait, ici, zone, muet }. photos : { id, p, url }. trace : des points. pas : () => segments.
+       equipes : { id, nom, sigle, couleur, p, vieux }. surprises : { id, nom, p, secret }. */
     montrer(r) {
       couleur = getComputedStyle(document.documentElement).getPropertyValue('--trace').trim() || couleur;
       if (r.etapes) {
@@ -353,9 +356,11 @@ export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, sur
         reperes.forEach((x, i) => { x.className = `cj-etape${etapes[i].fait ? ' fait' : ''}${etapes[i].ici ? ' ici' : ''}${etapes[i].drapeau ? ' drapeau' : ''}`; });
       }
       if (r.photos) { photos = r.photos; pins = photos.map((x) => h('button', { type: 'button', class: 'cj-photo', 'aria-label': t('Voir la photo'), style: { backgroundImage: `url("${x.url}")` }, onclick: () => surPhoto?.(x.id) })); }
+      if (r.equipes) { equipes = r.equipes; jetons = equipes.map((x) => h('button', { type: 'button', class: ['cj-equipe', x.vieux && 'vieux'], 'aria-label': x.nom, title: x.nom, style: { '--equipe': x.couleur }, onclick: () => surEquipe?.(x.id) }, x.sigle)); }
+      if (r.surprises) { surprises = r.surprises; etoiles = surprises.map((x) => (x.secret ? h('b', { class: 'cj-surprise secret', 'aria-hidden': 'true' }, '?') : h('button', { type: 'button', class: 'cj-surprise', 'aria-label': x.nom, title: x.nom, onclick: () => surSurprise?.(x.id) }, icone('binoculars', 20)))); }
       if ('trace' in r) trace = r.trace?.length > 1 ? fabriquerTrace(r.trace) : null;
       if (r.pas) pas = r.pas;
-      couche.replaceChildren(...pins, ...reperes);
+      couche.replaceChildren(...etoiles, ...pins, ...reperes, ...jetons);
       rendre();
     },
     rendre,

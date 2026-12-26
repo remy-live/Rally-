@@ -56,7 +56,7 @@ export async function ouvrirBanque(A, etapeId = null) {
   try { toutes = [...(await mesEnigmes()), ...(await banqueFournie())]; } catch { return message('La banque ne se charge pas. Vérifiez la connexion.', { type: 'erreur' }); }
   if (projet.P.reglage === 'classe' || projet.P.fiche.public) toutes = toutes.filter((e) => !e.ado);
   /* Une étape placée devant un lieu connu ouvre la banque sur les énigmes de ce lieu */
-  const ici = etapeId && GENRES[projet.etape(etapeId)?.genre] ? projet.etape(etapeId).genre : '', aussi = (g) => [g, GENRES[g]?.aussi], devant = (e, g) => aussi(g).includes(e.lieu);
+  const ici = etapeId && GENRES[projet.etape(etapeId)?.genre] ? projet.etape(etapeId).genre : '', devant = (e, g) => !!e.lieu && [g, GENRES[g]?.aussi].includes(e.lieu), ORDRE = { jouer: 0, observer: 1, aller: 2 };
   const cats = [...new Set(toutes.map((e) => e.cat))], n = Object.fromEntries(cats.map((c) => [c, toutes.filter((e) => e.cat === c).length]));
   return dialogue({
     titre: etapeId ? 'Choisir une énigme' : 'La banque d’énigmes', large: true, classe: 'banque', boutons: [],
@@ -77,6 +77,7 @@ export async function ouvrirBanque(A, etapeId = null) {
       };
       const dessiner = () => {
         const q = normaliser(champ.value), r = toutes.filter((e) => (!cat || e.cat === cat) && (!lieu || devant(e, lieu)) && (!niveau || e.n === niveau) && (!q || normaliser(`${e.q} ${(e.p || []).join(' ')} ${(e.b || []).join(' ')} ${e.x || ''} ${e.cat}`).includes(q)));
+        if (lieu) r.sort((a, b) => ORDRE[a.role] - ORDRE[b.role]);
         l.replaceChildren(...(r.length ? r.slice(0, page).map((e) => h('article', h('div', h('p', { class: 'enigme-q' }, e.q), h('p', { class: 'aide' }, reponse(e)), h('p', { class: 'etiquettes' }, h('span', { class: 'pastille' }, icone(EPREUVES[e.t]?.icone || 'circle', 14), EPREUVES[e.t]?.nom || e.t), h('span', { class: 'pastille' }, NIVEAUX[e.n] || 'Moyen'), !cat && h('span', { class: 'pastille' }, e.cat), e.img && h('span', { class: 'pastille' }, icone('image', 14), 'image'))),
           h('div', { class: 'rang serre' }, e.moi && bouton('', { icone: 'trash-2', classe: 'rond petit discret', titre: 'Effacer de ma banque', onclick: async () => { await ecrire('banque', { ...e, moi: undefined, supprime: true, maj: Date.now() }); toutes = toutes.filter((x) => x !== e); dessiner(); } }), bouton('Utiliser', { classe: 'petit', onclick: () => prendre(e) })))) : [h('p', { class: 'vide' }, 'Rien ne correspond.')]), r.length > page ? bouton(`Voir la suite (${r.length - page})`, { classe: 'secondaire', onclick: () => { page += 60; dessiner(); } }) : '');
       };

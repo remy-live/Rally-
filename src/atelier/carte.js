@@ -53,7 +53,7 @@ export async function maPosition(carte, b) {
 export async function carteEditeur(A, zone) {
   const { projet } = A, div = h('div', { class: 'carte-fond' });
   zone.append(div);
-  const L = await chargerCarte(), carte = await creerCarte(div), reperes = new Map();
+  const L = await chargerCarte(), carte = await creerCarte(div), reperes = new Map(), etoiles = new Map();
   let lieux = [], cadree = false;
   carte.addControl(new L.NavigationControl({ showCompass: false }), 'bottom-right');
   carte.addControl(new L.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -85,7 +85,7 @@ export async function carteEditeur(A, zone) {
   const pose = (lon, lat, nom = '') => {
     oterFantome();
     const e = A.vue.etape && projet.etape(A.vue.etape);
-    const el = h('div', { class: 'fantome' }, h('div', { class: 'fantome-boite' }, bouton(nom ? `Ajouter « ${nom.slice(0, 26)} »` : 'Ajouter une étape ici', { icone: 'plus', classe: 'petit', onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.ajouterEtape({ nom, lieu: nom, position: { lat, lon, rayon: 25 } }); } }), e && bouton(e.position ? 'Déplacer ici' : 'Placer ici', { icone: 'map-pin', classe: 'petit secondaire', titre: e.nom, onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.deplacer(e.id, { lat, lon }); } })), h('i'));
+    const el = h('div', { class: 'fantome' }, h('div', { class: 'fantome-boite' }, bouton(nom ? `Ajouter « ${nom.slice(0, 26)} »` : 'Ajouter une étape ici', { icone: 'plus', classe: 'petit', onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.ajouterEtape({ nom, lieu: nom, position: { lat, lon, rayon: 25 } }); } }), e && bouton(e.position ? 'Déplacer ici' : 'Placer ici', { icone: 'map-pin', classe: 'petit secondaire', titre: e.nom, onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.deplacer(e.id, { lat, lon }); } }), bouton('Une surprise ici', { icone: 'binoculars', classe: 'petit secondaire', titre: 'S’ouvre quand on passe à côté', onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.ajouterSurprise({ nom, position: { lat, lon, rayon: 30 } }); } })), h('i'));
     fantome = new L.Marker({ element: el, anchor: 'bottom' }).setLngLat([lon, lat]).addTo(carte);
   };
   carte.on('click', (e) => { if (outil.toucher({ lat: e.lngLat.lat, lon: e.lngLat.lng })) return undefined; if (fantome) return oterFantome(); return pose(e.lngLat.lng, e.lngLat.lat); });
@@ -123,6 +123,20 @@ export async function carteEditeur(A, zone) {
         el.classList.toggle('secrete', e.secrete);
       });
       for (const [id, r] of reperes) if (!vus.has(id)) { r.remove(); reperes.delete(id); }
+      const la = new Set();
+      projet.P.surprises.forEach((s) => {
+        if (!s.position) return;
+        la.add(s.id);
+        let r = etoiles.get(s.id);
+        if (!r) {
+          r = new L.Marker({ element: h('button', { type: 'button', class: 'repere-surprise', onclick: (ev) => { ev.stopPropagation(); A.ouvrirSurprise(s.id); } }, icone('binoculars', 18)), draggable: true }).setLngLat([s.position.lon, s.position.lat]).addTo(carte);
+          r.on('dragend', () => { const p = r.getLngLat(); A.deplacerSurprise(s.id, { lat: p.lat, lon: p.lng }); });
+          etoiles.set(s.id, r);
+        }
+        r.setLngLat([s.position.lon, s.position.lat]);
+        r.getElement().setAttribute('aria-label', `Surprise ${s.nom}`);
+      });
+      for (const [id, r] of etoiles) if (!la.has(id)) { r.remove(); etoiles.delete(id); }
       tracer();
       outil.dessiner();
       if (cadrer || (!cadree && vus.size)) { cadree = true; api.cadrer(); }
@@ -191,6 +205,6 @@ export async function photographierPlan(projet) {
     return { octets: new Uint8Array(await blob.arrayBuffer()), l: cv.width, h: cv.height, ouest: b.getWest(), est: b.getEast(), nord: b.getNorth(), sud: b.getSouth() };
   } finally { carte?.remove(); div.remove(); }
 }
-const lieuxDe = (P) => [...P.etapes.map((e) => e.position), P.options.rendezVous?.position, ...(P.trace?.montrer ? pointsDe(P.trace) : [])].filter(Boolean);
+const lieuxDe = (P) => [...P.etapes.map((e) => e.position), ...P.surprises.map((s) => s.position), P.options.rendezVous?.position, ...(P.trace?.montrer ? pointsDe(P.trace) : [])].filter(Boolean);
 /* Le plan est-il encore bon ? Les étapes et le tracé doivent y tenir */
 export const planAJour = (P) => !!P.plan?.media && !!P.medias[P.plan.media] && lieuxDe(P).every((p) => p.lat < P.plan.nord && p.lat > P.plan.sud && p.lon > P.plan.ouest && p.lon < P.plan.est);

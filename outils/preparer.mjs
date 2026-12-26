@@ -28,7 +28,7 @@ async function tous(dossier) {
 const joueur = await graphe('src/jeu/app.js'), atelier = await graphe('src/atelier/atelier.js'), direct = await graphe('src/direct/direct.js');
 const src = await tous('src'), titres = (await tous('polices')).filter((f) => /titre-.*woff2$/.test(f)), polices = (await tous('polices')).filter((f) => f.endsWith('.woff2') && !titres.includes(f)), icones = (await tous('icones')).filter((f) => !/partage|\.txt$/.test(f));
 /* Le jeu : tout ce qu'une équipe peut rencontrer dehors, sans réseau */
-const jeu = [...new Set(['index.html', 'css/commun.css', 'css/jeu.css', 'config.js', 'manifeste.webmanifest', 'icones/courbes.svg', 'icones/rallye.svg', ...joueur, ...src.filter((f) => /^src\/(jeu|epreuves|quetes)\//.test(f)), 'src/noyau/langue-en.js', 'src/services/direct.js', 'lib/jsqr.js', 'lib/qrcode.js', 'demo/demo.js', 'demo/dessins.js', 'demo/demo-en.js', ...polices])];
+const jeu = [...new Set(['index.html', 'css/commun.css', 'css/carte-jeu.css', 'css/jeu.css', 'config.js', 'manifeste.webmanifest', 'icones/courbes.svg', 'icones/rallye.svg', ...joueur, ...src.filter((f) => /^src\/(jeu|epreuves|quetes)\//.test(f)), 'src/noyau/langue-en.js', 'src/services/direct.js', 'lib/jsqr.js', 'lib/qrcode.js', 'demo/demo.js', 'demo/dessins.js', 'demo/demo-en.js', ...polices])];
 const reste = [...new Set(['atelier.html', 'direct.html', 'catalogue.html', 'imprimer.html', 'atelier.webmanifest', ...(await tous('css')), ...src, ...icones, ...(await tous('donnees')), 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'demo/jardin.jpg', ...titres])].filter((f) => !jeu.includes(f));
 
 const h = createHash('sha256');

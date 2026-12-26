@@ -6,6 +6,7 @@ import { boutonLire } from './medias.js';
 import { COULEURS_EQUIPE, etapesPrincipales } from './partie.js';
 import { REGLAGES } from '../noyau/format.js';
 import { logo } from '../noyau/dessins.js';
+import { suiviPrevu } from './suivi.js';
 
 const NOMS_EN = ['The Foxes', 'The Owls', 'The Compasses', 'The Gazelles', 'The Pirates', 'The Squirrels', 'The Lynxes', 'The Explorers', 'The Pathfinders', 'The Beavers'];
 const NOMS = ['Les Renards', 'Les Hiboux', 'Les Boussoles', 'Les Gazelles', 'Les Pirates', 'Les Écureuils', 'Les Corsaires', 'Les Lynx', 'Les Explorateurs', 'Les Pieds nus', 'Les Éclaireurs', 'Les Castors'];
@@ -28,11 +29,14 @@ export function ecranDepart(jeu, zone, { frag, lancer }) {
   if (frag.n) { choix.numeroChoisi = true; if (o.equipes === 'numero') choix.couleur = (choix.numero - 1) % COULEURS_EQUIPE.length; }
   const membres = h('input', { class: 'champ', type: 'number', inputmode: 'numeric', min: 1, max: 8, value: 4, 'aria-label': t('Nombre de joueurs') });
 
+  /* Être vu sur la carte : une vraie question, avec un vrai « non » */
+  const suivi = suiviPrevu(jeu), reponses = h('div', { class: 'segments', role: 'radiogroup', 'aria-label': t('Être vus sur la carte de l’organisateur') }, [[true, t('D’accord')], [false, t('Non merci')]].map(([v, x]) => h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', onclick: (e) => { choix.suivi = v; [...reponses.children].forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); } }, x)));
   const envoi = o.photos === 'organisateur';
-  const infosVie = [envoi ? t('Les photos prises pour les épreuves sont envoyées à l’organisateur{o}.', { o: o.organisateur ? ` (${o.organisateur})` : '' }) : t('Vos photos restent dans ce téléphone.'), P.etapes.some((e) => e.position) && t('Votre position et le chemin parcouru restent dans ce téléphone, et ne sont envoyés à personne.'), o.direct && equipes && t('L’organisateur voit le nom de l’équipe, ses points et l’étape en cours.')].filter(Boolean);
+  const infosVie = [envoi ? t('Les photos prises pour les épreuves sont envoyées à l’organisateur{o}.', { o: o.organisateur ? ` (${o.organisateur})` : '' }) : t('Vos photos restent dans ce téléphone.'), suivi ? t('Votre position n’est montrée à l’organisateur que si vous l’acceptez, pendant le jeu seulement. Rien n’est gardé. Le chemin parcouru reste dans ce téléphone.') : P.etapes.some((e) => e.position) && t('Votre position et le chemin parcouru restent dans ce téléphone, et ne sont envoyés à personne.'), o.direct && equipes && t('L’organisateur voit le nom de l’équipe, ses points et l’étape en cours.')].filter(Boolean);
 
   const go = bouton(t('Lancer le rallye'), { icone: 'flag', classe: 'grand', onclick: () => {
     if (parNumero && equipes && o.nbEquipes > 1 && !choix.numeroChoisi) { message(t('Choisissez le numéro de votre équipe.'), { type: 'erreur' }); numeros.scrollIntoView({ block: 'center' }); return; }
+    if (suivi && choix.suivi == null) { message(t('Dites d’abord si l’organisateur peut vous voir sur sa carte.'), { type: 'erreur' }); reponses.scrollIntoView({ block: 'center' }); return; }
     const v = nom.value.trim();
     lancer({ ...choix, nom: !equipes ? '' : o.equipes === 'numero' ? t('Équipe {n}', { n: choix.numero }) : v || nom.placeholder, membres: Math.min(8, Math.max(1, +membres.value || 4)) });
   } });
@@ -48,7 +52,8 @@ export function ecranDepart(jeu, zone, { frag, lancer }) {
         o.equipes !== 'numero' && [h('label', { class: 'etiquette' }, t('Son nom')), nom, h('p', { class: 'etiquette' }, t('Sa couleur')), couleurs],
         parNumero && o.nbEquipes > 1 && [h('p', { class: 'etiquette' }, t('Son numéro (donné par l’organisateur)')), numeros],
         o.roles && [h('label', { class: 'etiquette' }, t('Combien êtes-vous ?')), membres]),
-      h('details', { class: 'repli vie-privee' }, h('summary', icone('lock', 18), envoi ? t('Photos envoyées à l’organisateur, position gardée ici') : t('Rien ne quitte ce téléphone')), h('ul', infosVie.map((x) => h('li', x)))),
+      suivi && h('section', { class: 'carte suivi' }, h('h2', t('Peut-on vous voir sur la carte ?')), h('p', o.organisateur ? t('{o} peut suivre votre équipe sur sa carte, pour venir vous aider. Seulement pendant le jeu, et vous pourrez arrêter quand vous voudrez.', { o: o.organisateur }) : t('L’organisateur peut suivre votre équipe sur sa carte, pour venir vous aider. Seulement pendant le jeu, et vous pourrez arrêter quand vous voudrez.')), reponses),
+      h('details', { class: 'repli vie-privee' }, h('summary', icone('lock', 18), suivi ? t('Ce qui est envoyé, et ce qui reste ici') : envoi ? t('Photos envoyées à l’organisateur, position gardée ici') : t('Rien ne quitte ce téléphone')), h('ul', infosVie.map((x) => h('li', x)))),
       (jeu.brut.traductions?.en || jeu.brut.langue === 'en') && h('button', { type: 'button', class: 'lien', onclick: () => jeu.changerLangue(langueActive() === 'en' ? 'fr' : 'en') }, icone('languages', 18), langueActive() === 'en' ? ' Jouer en français' : ' Play in English'),
       (jeu.demo || jeu.discret) && h('p', { class: 'note' }, icone('footprints', 20), jeu.demo ? t('Démonstration : votre position est simulée.') : jeu.source.v ? t('Essai sur place : vraie position, et rien n’est envoyé à l’organisateur.') : t('Répétition : votre position est simulée, rien n’est envoyé.')),
       go, h('p', { class: 'aide centre' }, t('Tout est déjà chargé : le réseau peut disparaître, la partie continue.')),

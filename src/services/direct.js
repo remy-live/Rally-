@@ -1,5 +1,5 @@
 /* Le direct : scores, commandes de l'organisateur, votes et photos passent par un service relais (ntfy.sh par défaut), chiffrés avec la clé du parcours.
-   Le relais ne voit que du bruit. Il garde les messages 12 heures et les photos 3 heures, puis les oublie. */
+   Le relais ne voit que du bruit. Il garde les messages 12 heures et les photos 3 heures, puis les oublie ; les positions, elles, ne sont jamais gardées. */
 import config from '../../config.js';
 import { chiffrerTexte, dechiffrerTexte, chiffrer, dechiffrer, versB64url } from '../noyau/paquet.js';
 
@@ -58,7 +58,8 @@ export async function ouvrirDirect({ id, cle, surMessage, surEtat, depuis = '12h
   return {
     salon,
     etat: () => etat,
-    publier: (objet) => enFile(async () => poster({}, await chiffrerTexte(objet, cle))),
+    /* garder: false : le relais transmet à ceux qui écoutent, sans rien conserver */
+    publier: (objet, { garder = true } = {}) => enFile(async () => poster(garder ? {} : { Cache: 'no', Firebase: 'no' }, await chiffrerTexte(objet, cle))),
     /* Une photo : le fichier est chiffré lui aussi */
     envoyerFichier: (objet, octets) => enFile(async () => poster({ Filename: `${objet.id || 'photo'}.bin`, 'X-Message': await chiffrerTexte(objet, cle) }, await chiffrer(octets, cle), 'PUT')),
     lireFichier: async (url) => {
