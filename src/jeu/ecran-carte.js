@@ -68,7 +68,7 @@ export function bandeau(jeu, zone) {
 }
 
 /* Distance, écart au tracé et arrivée, tenus à jour pendant la marche. etat : la ligne sous le titre. surArrivee : une seule fois. */
-export function suivreEtape(jeu, e, { etat, note, surArrivee }) {
+export function suivreEtape(jeu, e, { etat, note, surArrivee, surProche }) {
   const visible = e.guidage !== 'aucun' && e.position, trace = pointsDe(jeu.P.trace);
   let dedans = 0, loin = 0, prevenu = false;
   const ecrire = (el, x) => { if (el.textContent !== x) el.textContent = x; };
@@ -79,6 +79,7 @@ export function suivreEtape(jeu, e, { etat, note, surArrivee }) {
     if (visible) {
       const r = arrive(p, e.position);
       ecrire(etat, r.ok ? t('Vous y êtes !') : t('à {d}', { d: distanceTexte(r.distance) }));
+      if (r.ok) surProche?.();
       dedans = r.ok && !r.imprecis ? dedans + 1 : r.ok ? dedans : 0;
       if (dedans === (jeu.simu ? 1 : 2)) surArrivee?.(true); else if (!r.ok) surArrivee?.(false);
     }

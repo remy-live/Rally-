@@ -10,17 +10,14 @@ export const VERSION = 1;
 export const REGLAGES = {
   fete: {
     nom: 'Fête', icone: 'party-popper', resume: 'Anniversaire, famille, amis. Équipes, défis photo, vote et podium.',
-    duree: '1 h à 1 h 30',
     options: { equipes: 'nom', nbEquipes: 6, roles: false, ordre: 'impose', points: true, photos: 'organisateur', direct: true, explications: 'apres', deblocage: { position: true, qr: true, mot: false } },
   },
   classe: {
     nom: 'Classe', icone: 'school', resume: 'Dans l’établissement, sur tablette, avec des QR et sans GPS. Départs décalés.',
-    duree: '30 à 35 min',
     options: { equipes: 'numero', nbEquipes: 7, roles: true, ordre: 'rotation', points: true, photos: 'telephone', direct: false, explications: 'apres', deblocage: { position: false, qr: true, mot: true } },
   },
   balade: {
     nom: 'Balade', icone: 'trees', resume: 'Seul, en famille ou pour des visiteurs. Sans équipe ni chrono, à toute heure.',
-    duree: 'libre',
     options: { equipes: 'aucune', nbEquipes: 1, roles: false, ordre: 'impose', points: true, photos: 'telephone', direct: false, explications: 'apres', deblocage: { position: true, qr: false, mot: false } },
   },
 };

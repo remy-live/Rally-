@@ -57,6 +57,13 @@ export function aDistance(l, m) {
 
 /* ---------- Le tracé à suivre : { l: [un texte par tronçon], origine, montrer } ---------- */
 export const troncons = (trace) => (trace?.l || []).map(decoder).filter((x) => x.length > 1);
+/* Longueur à pied, celle du tracé s'il y en a un (sinon, les rues font un détour d'un quart), et durée : 4 km/h, plus 4 minutes par étape */
+export function marche(P) {
+  const etapes = P.etapes.filter((e) => !e.secrete), pts = etapes.map((e) => e.position).filter(Boolean), l = pointsDe(P.trace), d = l.length > 1 ? longueur(l) : longueur(pts) * 1.25;
+  return { distance: d, minutes: Math.round(d / 67 + etapes.length * 4 + (P.fin?.enigme ? 4 : 0)) };
+}
+/* « 45 min », « 1 h 15 » : ce qu'on annonce, à cinq minutes près */
+export const dureePrevue = (P) => { const m = Math.max(5, Math.round(marche(P).minutes / 5) * 5); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };
 export const pointsDe = (trace) => troncons(trace).flatMap((x, i) => (i ? x.slice(1) : x));
 export function nettoyerTrace(t) {
   if (!t || typeof t !== 'object' || !Array.isArray(t.l)) return null;

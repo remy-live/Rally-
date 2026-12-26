@@ -23,7 +23,7 @@ export function clesDuCode() {
     for (const m of s.matchAll(new RegExp(`\\btn\\([^']*?,\\s*${S},\\s*${S}`, 'g'))) { cles.add(nue(m[1])); cles.add(nue(m[2])); }
   }
   // Ceux qui viennent d'une liste
-  for (const x of [...COULEURS_EQUIPE.map((c) => c[1]), ...ROLES.flat(), ...Object.values(EPREUVES).map((e) => e.nom), ...Object.values(QUETES).map((q) => q.nom), ...Object.values(REGLAGES).map((r) => r.duree), 'Facile', 'Moyen', 'Difficile', 'Étape', 'Plan', 'Quêtes', 'Sac', 'Aide', 'Bilan', 'Quête', 'Touchez', 'Entourez', 'Barrez', 'Entourez avec le doigt.', 'Barrez d’un trait.', 'Touchez l’endroit.', 'ROUGE', 'BLEU', 'JAUNE', 'VERT']) cles.add(x);
+  for (const x of [...COULEURS_EQUIPE.map((c) => c[1]), ...ROLES.flat(), ...Object.values(EPREUVES).map((e) => e.nom), ...Object.values(QUETES).map((q) => q.nom), 'Facile', 'Moyen', 'Difficile', 'Étape', 'Plan', 'Quêtes', 'Sac', 'Aide', 'Bilan', 'Quête', 'Touchez', 'Entourez', 'Barrez', 'Entourez avec le doigt.', 'Barrez d’un trait.', 'Touchez l’endroit.', 'ROUGE', 'BLEU', 'JAUNE', 'VERT']) cles.add(x);
   for (const k of [1, 0.9, 0.75, 0.6, 0.4, 0]) cles.add(titreObtenu({ max: 100, total: k * 100, quetes: 0 }));
   for (const m of readFileSync(path.join(RACINE, 'src/epreuves/minijeu.js'), 'utf8').matchAll(/nom: '([^']+)'/g)) cles.add(m[1]);
   // « RIFF » et compagnie : des en-têtes de fichiers son, pas des textes

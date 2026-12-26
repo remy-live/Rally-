@@ -25,6 +25,7 @@ export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, sur
   let mouvement = null, vise = null, image = 0, avant = 0, envoi = 0, moi = false, carte = null;
   let couleur = '#8e1f74', etapes = [], reperes = [], photos = [], pins = [], equipes = [], jetons = [], surprises = [], etoiles = [], trace = null, pas = null;
   const metres = () => (TERRE * Math.cos(centre.lat * RAD)) / monde; // par pixel
+  const droite = () => (geste === 'page' ? 0 : 58); // les boutons, à droite
   const milieu = () => [(L + marges.gauche) / 2, (H - marges.bas) / 2]; // de la partie visible
 
   /* ---------- Ce qu'on voit ---------- */
@@ -62,9 +63,10 @@ export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, sur
       const [x, y] = xy(etapes[i].p);
       poser(r, x, y);
       if (!etapes[i].ici) return;
-      // La prochaine étape est hors de la carte : une pointe au bord montre le chemin
-      const [mx, my] = milieu(), bx = (L - marges.gauche) / 2 - 20, by = (H - marges.bas) / 2 - 20, dx = x - mx, dy = y - my, k = Math.max(Math.abs(dx) / bx, Math.abs(dy) / by);
-      if (k > 1) { pointe.hidden = false; poser(pointe, mx + dx / k, my + dy / k, ` rotate(${Math.atan2(dy, dx) / RAD + 90}deg)`); }
+      // La prochaine étape est hors de la carte, ou cachée sous les boutons : une pointe au bord montre le chemin
+      const [mx, my] = milieu(), bx = (L - marges.gauche) / 2 - 20, by = (H - marges.bas) / 2 - 20, dx = x - mx, dy = y - my, dehors = Math.max(Math.abs(dx) / bx, Math.abs(dy) / by) > 1, dessous = droite() && x > L - 88 && y > H - marges.bas - 156;
+      const k = Math.max(Math.abs(dx) / (dx > 0 ? bx - droite() : bx), Math.abs(dy) / by);
+      if (dehors || (dessous && k > 1)) { pointe.hidden = false; poser(pointe, mx + dx / k, my + dy / k, ` rotate(${Math.atan2(dy, dx) / RAD + 90}deg)`); }
     });
     pins.forEach((r, i) => poser(r, ...xy(photos[i].p)));
     jetons.forEach((r, i) => poser(r, ...xy(equipes[i].p)));
@@ -197,7 +199,7 @@ export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, sur
     aCadrer = null;
     if (!L || !H) { aCadrer = () => cadrer(l, false); return; }
     const la = l.map((p) => merc(p.lat)), lo = l.map((p) => p.lon / 360), fx = Math.max(...lo) - Math.min(...lo), fy = Math.max(...la) - Math.min(...la);
-    const w = borner(Math.min(fx ? (L - marges.gauche - 80) / fx : Infinity, fy ? (H - marges.bas - 96) / fy : Infinity), tour0 / 60, tour0 / 0.45), c = { lat: latDe((Math.max(...la) + Math.min(...la)) / 2), lon: ((Math.max(...lo) + Math.min(...lo)) / 2) * 360 };
+    const w = borner(Math.min(fx ? (L - marges.gauche - 80 - droite()) / fx : Infinity, fy ? (H - marges.bas - 96) / fy : Infinity), tour0 / 60, tour0 / 0.45), c = { lat: latDe((Math.max(...la) + Math.min(...la)) / 2), lon: ((Math.max(...lo) + Math.min(...lo)) / 2 + droite() / 2 / w) * 360 };
     suit = false;
     if (anime && el.isConnected) { vise = { monde: w, centre: c }; relancer(); } else { vise = null; monde = w; centre = c; rendre(); }
   }
@@ -208,7 +210,7 @@ export function carteJeu({ depart, plan, ecouter, simulee = false, surEtape, sur
     if (!vu) return cadrer(e ? [e.p] : trace ? trace.points : l.length ? l : [depart], anime);
     if (!L || !H) { aCadrer = () => cadrerProche(false); return undefined; }
     const [mx, my] = milieu(), fx = e ? Math.abs(e.p.lon - vu.lon) / 360 : 0, fy = e ? Math.abs(merc(e.p.lat) - merc(vu.lat)) : 0;
-    const w = borner(Math.min(fx ? (mx - marges.gauche - 46) / fx : Infinity, fy ? (my - 44) / fy : Infinity), tour0 / 1.5, tour0 / 0.55);
+    const w = borner(Math.min(fx ? (mx - marges.gauche - 46 - (e.p.lon > vu.lon ? droite() : 0)) / fx : Infinity, fy ? (my - 44) / fy : Infinity), tour0 / 2.4, tour0 / 0.55);
     suit = true;
     if (anime && el.isConnected) { vise = { monde: w, centre: { lat: vu.lat, lon: vu.lon } }; relancer(); } else { vise = null; monde = w; centre = { lat: vu.lat, lon: vu.lon }; rendre(); }
     return undefined;

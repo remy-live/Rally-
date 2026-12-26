@@ -39,6 +39,8 @@ export async function qrPng(texte, taille = 1200) {
 }
 
 /* ---------- Lire ---------- */
+/* Une taille ne lit pas tout : en petit, c'est rapide et le grain disparaît ; de près au milieu, on attrape un QR lointain. On alterne, image après image. [grand côté, part de l'image] */
+const TAILLES = [[400, 1], [520, 0.6], [560, 1], [800, 1]];
 let decodeur = null;
 async function lecteur() {
   if (decodeur) return decodeur;
@@ -67,7 +69,7 @@ export const preparerLecteur = () => lecteur().catch(() => {});
 async function lirePhoto(fichier) {
   const lire = await lecteur(), im = new Image(), u = URL.createObjectURL(fichier);
   await new Promise((ok, non) => { im.onload = ok; im.onerror = non; im.src = u; });
-  for (const max of [900, 1600, 500]) {
+  for (const max of [500, 900, 1600]) {
     const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
     cv.width = im.naturalWidth * k; cv.height = im.naturalHeight * k;
     cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
@@ -137,12 +139,13 @@ export function scanner({ titre = t('Scanner un QR'), aide = '', accepter = () =
       const lire = await lecteur().catch(() => null);
       if (!lire) { if (!fini) message(t('Le lecteur de QR n’a pas pu se charger.'), { type: 'erreur' }); return; }
       const cv = document.createElement('canvas');
+      let essai = 0;
       const tour = async () => {
         if (fini) return;
         if (video.videoWidth) {
-          const k = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
-          cv.width = video.videoWidth * k; cv.height = video.videoHeight * k;
-          cv.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0, cv.width, cv.height);
+          const [cote, part] = TAILLES[essai++ % TAILLES.length], l = video.videoWidth * part, ht = video.videoHeight * part, k = Math.min(1, cote / Math.max(l, ht));
+          cv.width = l * k; cv.height = ht * k;
+          cv.getContext('2d', { willReadFrequently: true }).drawImage(video, (video.videoWidth - l) / 2, (video.videoHeight - ht) / 2, l, ht, 0, 0, cv.width, cv.height);
           const r = await lire(cv).catch(() => null);
           if (r && !fini) recevoir(r);
         }

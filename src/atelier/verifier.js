@@ -1,6 +1,6 @@
 /* Relire le parcours avant de le publier. Rend une liste de problèmes, du plus grave au simple conseil. */
 import { distance } from '../noyau/position.js';
-import { pointsDe, longueur, surTrace } from '../noyau/trace.js';
+import { pointsDe, surTrace, marche } from '../noyau/trace.js';
 import { mediasUtiles, SECURITE } from '../noyau/format.js';
 import { chargerEpreuve, EPREUVES } from '../epreuves/catalogue.js';
 import { chargerQuete, QUETES } from '../quetes/catalogue.js';
@@ -9,11 +9,8 @@ import { lienSur } from '../noyau/dom.js';
 import { textes, traduire } from '../noyau/langue.js';
 
 export const nomEtape = (P, e) => { const i = P.etapes.indexOf(e); return `Étape ${i + 1}${e.nom ? ` « ${e.nom} »` : ''}`; };
-/* Longueur à pied, celle du tracé s'il y en a un (sinon, les rues font un détour d'un quart) et durée : 4 km/h, plus 4 minutes par étape */
 export function mesures(P) {
-  const pts = etapesPrincipales(P).map((e) => e.position).filter(Boolean);
-  const trace = pointsDe(P.trace), d = trace.length > 1 ? longueur(trace) : longueur(pts) * 1.25;
-  return { distance: d, minutes: Math.round(d / 67 + etapesPrincipales(P).length * 4 + (P.fin.enigme ? 4 : 0)), poids: mediasUtiles(P).reduce((s, id) => s + (P.medias[id]?.taille || 0), 0) };
+  return { ...marche(P), poids: mediasUtiles(P).reduce((s, id) => s + (P.medias[id]?.taille || 0), 0) };
 }
 
 /* Un objet demandé avant d'avoir pu être trouvé arrêterait l'équipe pour de bon. Rend les étapes concernées : { e, objet, jamais }. */

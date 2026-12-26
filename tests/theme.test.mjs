@@ -35,3 +35,14 @@ test('l’habillage reçu est nettoyé, et ses photos partent avec le rallye', (
   assert.deepEqual(mediasUtiles(P).sort(), ['a', 'b']);
   assert.equal(nettoyer({}).habillage.voile, 82);
 });
+test('le décor ne mange jamais le texte', () => {
+  for (const T of THEMES) {
+    // Les aplats et les dégradés passent sous le texte ; les pois et les étoiles, non
+    const aplats = (T.decor || '').split(/,(?=(?:repeating-)?(?:linear|radial)-gradient|#[0-9a-f]{6}$)/i).filter((x) => !/^radial-gradient\(circle/.test(x)).flatMap((x) => x.match(/#[0-9a-f]{6}/gi) || []);
+    for (const c of aplats) {
+      assert.ok(contraste(T.texte, c) >= 4.5, `${T.id} : texte sur ${c} = ${contraste(T.texte, c).toFixed(1)}`);
+      assert.ok(contraste(T.doux, c) >= 3.2, `${T.id} : texte doux sur ${c} = ${contraste(T.doux, c).toFixed(1)}`);
+      assert.ok(contraste(T.vif, c) >= 2.6, `${T.id} : titre sur ${c} = ${contraste(T.vif, c).toFixed(1)}`);
+    }
+  }
+});

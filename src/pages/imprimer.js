@@ -1,7 +1,7 @@
 /* Tout ce qui se colle, s'affiche ou se tient à la main : affiche, planche de QR, fiche organisateur, version papier. */
 import { h, $, icone, bouton, surveillerErreurs, message } from '../noyau/dom.js';
 import { lire, adresseMedia, local } from '../noyau/stockage.js';
-import { nettoyer, REGLAGES } from '../noyau/format.js';
+import { nettoyer } from '../noyau/format.js';
 import { lireFragment, lienJouer, lienEtape } from '../noyau/liens.js';
 import { qrSvg } from '../noyau/qr.js';
 import { repere, logo } from '../noyau/dessins.js';
@@ -9,7 +9,7 @@ import { habitDe, pileDe } from '../noyau/theme.js';
 import { EPREUVES, chargerEpreuve } from '../epreuves/catalogue.js';
 import { QUETES, chargerQuete } from '../quetes/catalogue.js';
 import { pubDe, modifieDepuis } from '../atelier/publier.js';
-import { mesures } from '../atelier/verifier.js';
+import { dureePrevue } from '../noyau/trace.js';
 import { planDe } from '../jeu/plan.js';
 
 surveillerErreurs();
@@ -40,16 +40,17 @@ const editable = (balise, texte, vide, classe) => h(balise, { contenteditable: '
 
 const FAIRE = {
   async affiche() {
-    const im = images[P.image], M = mesures(P);
+    const im = images[P.image];
     const T = habitDe(P), lg = images[P.habillage?.logo];
     return [h('section', { class: 'feuille affiche', style: { '--accent': T.accent, '--vif': T.vif, '--police-titre': pileDe(T.police) } }, h('div', lg ? h('img', { class: 'affiche-logo', src: lg, alt: '' }) : logo(70)), h('div', editable('h1', P.titre || 'Rallye', 'Titre'), editable('p', P.sousTitre, 'Sous-titre', 'sous')), im && h('img', { src: im, alt: '' }), pub ? h('div', { class: 'qr-grand' }, await qrSvg(lienJouer(pub))) : h('p', '(QR de départ après publication)'),
-      h('div', h('p', { class: 'marche' }, 'Scannez avec l’appareil photo du téléphone'), editable('p', [`${P.etapes.length} étapes`, P.fiche.duree || (P.reglage === 'balade' ? `environ ${Math.round(M.minutes / 10) * 10} min` : REGLAGES[P.reglage].duree), P.options.rendezVous?.texte && `Rendez-vous : ${P.options.rendezVous.texte}`].filter(Boolean).join(' · '), 'Date, heure, rendez-vous', 'infos-aff')), h('p', { class: 'pied-aff' }, 'Rien à installer. Prévoyez un téléphone chargé par équipe, et ouvrez le rallye avant de partir.'))];
+      h('div', h('p', { class: 'marche' }, 'Scannez avec l’appareil photo du téléphone'), editable('p', [`${P.etapes.length} étape${P.etapes.length > 1 ? 's' : ''}`, P.fiche.duree || `environ ${dureePrevue(P)}`, P.options.rendezVous?.texte && `Rendez-vous : ${P.options.rendezVous.texte}`].filter(Boolean).join(' · '), 'Date, heure, rendez-vous', 'infos-aff')), h('p', { class: 'pied-aff' }, 'Rien à installer. Prévoyez un téléphone chargé par équipe, et ouvrez le rallye avant de partir.'))];
   },
   async planche({ grand }) {
-    const l = [];
+    // En départs décalés, l'étape 3 du parcours est la première d'une autre équipe : on écrit le nom, que toutes voient à l'écran
+    const l = [], enTete = (e, i, x) => (P.options.ordre === 'rotation' ? h('b', e.nom || e.lieu || x) : [repere(i + 1, 44), x]);
     for (const [i, e] of P.etapes.entries()) {
-      if (e.deblocage.qr || e.repondre.some((m) => m.type === 'lieu' && m.qr)) l.push(h('div', { class: 'etiquette-qr' }, h('div', { class: 'haut' }, repere(i + 1, 44), P.titre), await qrSvg(lienEtape(pub, e.code)), h('p', { class: 'mot' }, e.mot), h('small', 'Scannez ce QR dans le rallye. S’il est abîmé, tapez le mot.')));
-      for (const m of e.repondre) if (m.type === 'qr') l.push(h('div', { class: 'etiquette-qr' }, h('div', { class: 'haut' }, repere(i + 1, 44), 'Preuve'), await qrSvg(lienEtape(pub, m.code)), h('p', { class: 'mot' }, m.mot), h('small', `À cacher à l’étape ${i + 1}${e.nom ? ` (${e.nom})` : ''}. S’il est abîmé, tapez le mot.`)));
+      if (e.deblocage.qr || e.repondre.some((m) => m.type === 'lieu' && m.qr)) l.push(h('div', { class: 'etiquette-qr' }, h('div', { class: 'haut' }, enTete(e, i, P.titre)), await qrSvg(lienEtape(pub, e.code)), h('p', { class: 'mot' }, e.mot), h('small', 'Scannez ce QR dans le rallye. S’il est abîmé, tapez le mot.')));
+      for (const m of e.repondre) if (m.type === 'qr') l.push(h('div', { class: 'etiquette-qr' }, h('div', { class: 'haut' }, enTete(e, i, 'Preuve')), await qrSvg(lienEtape(pub, m.code)), h('p', { class: 'mot' }, m.mot), h('small', `À cacher à l’étape ${i + 1}${e.nom ? ` (${e.nom})` : ''}. S’il est abîmé, tapez le mot.`)));
     }
     const n = grand ? 2 : 6, r = [];
     for (let k = 0; k < l.length; k += n) r.push(h('section', { class: `feuille planche ${grand ? 'un' : ''}` }, l.slice(k, k + n)));
@@ -78,7 +79,7 @@ const FAIRE = {
     const plan = P.etapes.some((e) => e.position) ? dessinPlan() : '';
     return [h('section', { class: 'feuille orga' }, h('h1', P.titre), h('p', h('b', 'Fiche organisateur'), ' : elle contient toutes les réponses, ne la laissez pas traîner.'), h('div', { class: 'cles' }, h('div', 'Code organisateur', h('b', { class: 'code' }, O.codeOrga)), h('div', 'Rendez-vous', h('b', O.rendezVous?.texte || '…')), h('div', 'Heure limite', h('b', O.heureLimite || '…'))),
       h('table', h('colgroup', ['9mm', '32mm', 'auto', '34mm', '25mm'].map((width) => h('col', { style: { width } }))), h('thead', h('tr', ['N°', 'Lieu', 'Épreuve et réponse', 'Déblocage', 'Gagne'].map((x) => h('th', x)))), h('tbody', lignes)), F && h('p', { style: { marginTop: '4mm' } }, h('b', `${F.titre || 'Énigme finale'} : `), F.question, ' ', h('b', sol)), quetes.length > 0 && [h('h2', { style: { marginTop: '5mm' } }, 'Quêtes'), h('ul', quetes)], surprises.length > 0 && [h('h2', { style: { marginTop: '5mm' } }, 'Surprises en passant'), h('ul', surprises)], plan,
-      h('div', { class: 'secours' }, h('h2', 'Si quelque chose casse'), h('ul', h('li', 'QR abîmé : le mot écrit dessous, ou le code de secours de l’étape.'), h('li', 'GPS perdu : dans Aide, « Code de secours ». Votre code à 4 chiffres marche aussi.'), h('li', 'Lieu fermé : dans Aide, « Cette étape est impossible ». L’équipe continue avec la moitié des points.'), h('li', 'Téléphone à plat : dans Aide, « Continuer sur un autre téléphone » ; sinon, démarrez une partie et utilisez l’espace organisateur pour l’avancer.'), h('li', 'Tout en panne : la version papier.'))))];
+      h('div', { class: 'secours' }, h('h2', 'Si quelque chose casse'), h('ul', h('li', 'QR abîmé : le mot écrit dessous, ou le code de secours de l’étape.'), h('li', 'GPS perdu : dans Aide, « Code de secours ». Votre code à 4 chiffres marche aussi.'), h('li', `Lieu fermé : dans Aide, « Cette étape est impossible ». ${P.options.equipes === 'aucune' ? 'On continue avec la moitié des points.' : 'L’équipe continue sans points pour cette étape ; à vous de lui en rendre, depuis le tableau de bord ou l’espace organisateur de son téléphone.'}`), h('li', 'Téléphone à plat : dans Aide, « Continuer sur un autre téléphone » ; sinon, démarrez une partie et utilisez l’espace organisateur pour l’avancer.'), h('li', 'Tout en panne : la version papier.'))))];
   },
   async papier() {
     const l = [];

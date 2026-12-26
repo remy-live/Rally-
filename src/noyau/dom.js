@@ -27,11 +27,13 @@ export function h(balise, attributs, ...enfants) {
   return el;
 }
 
+/* Un « ? » ou un guillemet ne commence jamais une ligne */
+const insecables = (x) => (/ [;:!?»]|« /.test(x) ? x.replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : x);
 export function ajouter(el, enfants) {
   for (const e of enfants) {
     if (e == null || e === false || e === true) continue;
     if (Array.isArray(e)) ajouter(el, e);
-    else el.append(e instanceof Node ? e : document.createTextNode(String(e)));
+    else el.append(e instanceof Node ? e : document.createTextNode(insecables(String(e))));
   }
   return el;
 }

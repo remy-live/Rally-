@@ -52,8 +52,11 @@ test('points : erreurs, indices, minimum de 1', () => {
   J.terminer(P, p, 'e3', 'passee');
   assert.equal(p.etapes.e3.points, 0);
   J.terminer(P, p, 'e4', 'impossible');
-  assert.equal(p.etapes.e4.points, 5);
-  assert.equal(J.bilan(P, p).total, 6 + 1 + 0 + 5);
+  assert.equal(p.etapes.e4.points, 0, 'en équipes, déclarer une étape impossible ne rapporte rien');
+  assert.equal(J.bilan(P, p).total, 6 + 1);
+  P.options.equipes = 'aucune';
+  J.terminer(P, p, 'e4', 'impossible');
+  assert.equal(p.etapes.e4.points, 5, 'seul en promenade, la moitié');
 });
 test('plusieurs façons de répondre, au choix ou à la suite', () => {
   const P = parcours(1);

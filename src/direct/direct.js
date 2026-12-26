@@ -12,7 +12,7 @@ import { garderAllume } from '../noyau/ecran.js';
 import { tn } from '../noyau/langue.js';
 import { garderHorsLigne } from '../noyau/version.js';
 import { charger, chercherMiseAJour } from '../jeu/chargement.js';
-import { COULEURS_EQUIPE } from '../jeu/partie.js';
+import { COULEURS_EQUIPE, moitie } from '../jeu/partie.js';
 import { nomDe } from '../jeu/photos.js';
 import { ouvrirDirect } from '../services/direct.js';
 import { listerDuScript, lireDuScript, adresseScriptOk, motLecture, retenirLecture } from '../services/reception.js';
@@ -83,7 +83,7 @@ async function recevoir(m, { t, fichier }) {
     D.equipes[m.r.i] = { ...e, retiree: false, r: m.r, x: m.x, a: m.a, t, vue: t };
     if (neuve && Date.now() - t < 60000) message(m.r.n ? `C’est parti pour « ${m.r.n} ».` : 'Une équipe est partie.');
     if (fini && Date.now() - t < 60000) message(`${m.r.n || 'Une équipe'} a terminé !`, { type: 'succes' });
-    if (m.a === 'impossible' && Date.now() - t < 600000) message(`${m.r.n} signale une étape impossible : ${T.P.etapes[m.x]?.nom || 'étape précédente'}.`, { type: 'erreur', duree: 8000 });
+    if (m.a === 'impossible' && Date.now() - t < 600000) { const x = aRendre(m.r.i)[0]; message(`${m.r.n || 'Une équipe'} signale une étape impossible${x ? ` : ${x.nom}` : ''}.`, { type: 'erreur', duree: 15000, ...(x ? { action: `Rendre ${moitie(x)} points`, surAction: () => rendre(m.r.i, x) } : {}) }); }
   } else if (m.t === 'x') D.preuves[`${m.i}.${m.o}.${m.ref}`] = { ...m, t };
   else if (m.t === 'p' && m.id) { if (!D.photos[m.id]) { D.photos[m.id] = { ...m, t, url: fichier, etat: 'attente' }; telecharger(m.id); } }
   else if (m.t === 'g') { if (!T.carte || !m.i) return; T.carte.recevoir(m, t); if (T.onglet === 'carte') rafraichir(); return; } // jamais enregistré
@@ -154,18 +154,23 @@ async function commander(i, a, plus = {}) {
   const m = { t: 'c', id: identifiant(8), o: T.P.options.codeOrga, i, a, ...plus };
   try { await T.direct.publier(m); return true; } catch { message('L’ordre n’est pas parti. Vérifiez la connexion.', { type: 'erreur' }); return false; }
 }
-function donnerPoints(i, p, motif) { (T.D.envoyes[i] ||= []).push({ p, motif, t: Date.now() }); T.garder(); if (!T.D.equipes[i]?.qr) commander(i, 'points', { p, m: motif }); rafraichir(); }
+function donnerPoints(i, p, motif, e) { (T.D.envoyes[i] ||= []).push({ p, motif, t: Date.now(), ...(e ? { e } : {}) }); T.garder(); if (!T.D.equipes[i]?.qr) commander(i, 'points', { p, m: motif }); rafraichir(); }
+
+/* Les étapes qu'une équipe a dites impossibles, et pour lesquelles on ne lui a encore rien rendu */
+const aRendre = (i) => (T.P.options.points && T.P.options.equipes !== 'aucune' ? T.P.etapes.filter((e, k) => T.D.equipes[i]?.r.r[k]?.[0] === 'i' && !(T.D.envoyes[i] || []).some((x) => x.e === e.id)) : []);
+const rendre = (i, e) => { donnerPoints(i, moitie(e), 'étape impossible', e.id); message(`${moitie(e)} points rendus à ${T.D.equipes[i].r.n || 'l’équipe'}.`, { type: 'succes' }); };
 
 function actionsEquipe(i) {
-  const e = T.D.equipes[i], P = T.P, etape = P.etapes[e.x], direct = !e.qr;
+  const e = T.D.equipes[i], P = T.P, enJeu = !e.qr && !e.r.z, etape = P.etapes[e.x], direct = !e.qr;
   menu(e.r.n || 'Équipe', [
-    direct && etape && { icone: 'lock-open', texte: 'Débloquer son étape', aide: etape.nom, faire: () => commander(i, 'debloquer').then((ok) => ok && message('Étape débloquée.', { type: 'succes' })) },
-    direct && etape && { icone: 'skip-forward', texte: 'Lui faire passer l’étape', aide: 'Sans point', faire: () => commander(i, 'passer') },
-    direct && { icone: 'route', texte: 'L’envoyer à une étape…', faire: () => menu('Quelle étape ?', P.etapes.map((x, k) => ({ texte: `${k + 1}. ${x.nom || 'Sans nom'}`, faire: () => commander(i, 'aller', { e: x.id }) }))) },
+    ...aRendre(i).map((x) => ({ icone: 'map-pin-off', texte: `Rendre ${moitie(x)} points`, aide: `« ${x.nom || 'Sans nom'} » était impossible`, faire: () => rendre(i, x) })),
+    enJeu && etape && { icone: 'lock-open', texte: 'Débloquer son étape', aide: etape.nom, faire: () => commander(i, 'debloquer').then((ok) => ok && message('Étape débloquée.', { type: 'succes' })) },
+    enJeu && etape && { icone: 'skip-forward', texte: 'Lui faire passer l’étape', aide: 'Sans point', faire: () => commander(i, 'passer') },
+    enJeu && { icone: 'route', texte: 'L’envoyer à une étape…', faire: () => menu('Quelle étape ?', P.etapes.map((x, k) => ({ texte: `${k + 1}. ${x.nom || 'Sans nom'}`, faire: () => commander(i, 'aller', { e: x.id }) }))) },
     { icone: 'star', texte: 'Donner ou retirer des points', aide: `Total : ${total(i)}`, faire: async () => { const v = parseInt(await demander('Nombre de points (−5 pour en retirer)', { titre: e.r.n, max: 5 }), 10); if (v) donnerPoints(i, v, 'organisateur'); } },
     direct && { icone: 'message-circle', texte: 'Lui envoyer un message', faire: () => ecrireMessage(i) },
     { icone: 'info', texte: 'Voir le détail', faire: () => detail(i) },
-    direct && !e.r.z && { icone: 'flag', texte: 'Terminer sa partie', faire: async () => { if (await confirmer(`La partie de ${e.r.n} s’arrête maintenant.`, { ok: 'Terminer' })) commander(i, 'terminer'); } },
+    enJeu && { icone: 'flag', texte: 'Terminer sa partie', faire: async () => { if (await confirmer(`La partie de ${e.r.n} s’arrête maintenant.`, { ok: 'Terminer' })) commander(i, 'terminer'); } },
     { icone: 'trash-2', texte: 'Retirer du classement', danger: true, faire: () => { e.retiree = true; T.garder(); dessiner(); } },
   ].filter(Boolean));
 }

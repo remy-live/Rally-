@@ -176,13 +176,14 @@ async function ouvrirEditeur(id) {
     liste.replaceChildren(h('div', { class: 'volet-tete' }, h('h2', `${P.etapes.length || 'Aucune'} étape${P.etapes.length > 1 ? 's' : ''}`), bouton('Ajouter', { icone: 'plus', classe: 'petit', onclick: menuAjouter })),
       estTelephone() || !P.etapes.length ? h('button', { type: 'button', class: 'terrain-bouton', onclick: terrain }, icone('footprints', 28), h('span', h('b', 'Sur le terrain'), h('small', 'Marchez, photographiez : chaque photo devient une étape'))) : '',
       P.etapes.length ? ol : h('p', { class: 'aide' }, 'Ajoutez une étape avec une photo, un clic sur la carte ou une recherche de lieu. Vous pouvez aussi glisser vos photos ici : elles se placent toutes seules si elles contiennent leur position.'),
+      P.etapes.length ? h('div', { class: 'rang sans-bureau' }, bouton('Tester', { icone: 'play', classe: 'secondaire', onclick: () => tester() }), bouton(P.publication ? 'Partager' : 'Publier', { icone: P.publication ? 'share-2' : 'send', onclick: () => bPublier.click() })) : '',
       P.corbeille.length ? h('button', { type: 'button', class: 'lien', onclick: corbeille }, `Corbeille (${P.corbeille.length})`) : '');
   }
   function menuAjouter() {
     menu('Ajouter une étape', [
       { icone: 'camera', texte: 'Sur le terrain', aide: 'Photo et position, l’une après l’autre', faire: terrain },
       { icone: 'images', texte: 'Depuis des photos', aide: 'Placées seules si elles contiennent leur position', faire: async () => depuisPhotos(await choisirFichiers({ accept: 'image/*,.heic', multiple: true })) },
-      { icone: 'map-pin-plus', texte: 'Un lieu sur la carte', faire: async () => { const p = await A.placer(null, 'Où est cette étape ?'); if (p) ajouterEtape({ position: { ...p, rayon: 25 } }); } },
+      { icone: 'map-pin-plus', texte: 'Un lieu sur la carte', faire: async () => { const p = await A.placer(null, 'Où est cette étape ?'); if (p) ajouterEtape({ nom: p.nom || '', lieu: p.lieu || '', position: { lat: p.lat, lon: p.lon, rayon: 25 } }); } },
       { icone: 'plus', texte: 'Une étape vide', aide: 'Sans lieu, à compléter', faire: () => ajouterEtape({}) },
       { icone: 'library', texte: 'Depuis la banque d’énigmes', aide: 'Par type de lieu, ou à jouer partout', faire: () => ouvrirBanque(A) },
       { icone: 'table', texte: 'Coller une liste de questions', faire: () => collerDansRallye(A) },

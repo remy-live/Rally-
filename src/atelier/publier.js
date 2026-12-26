@@ -5,6 +5,7 @@ import { empaqueter, cleNouvelle, compacter } from '../noyau/paquet.js';
 import { lienJouer, lienCopier, lienOrganisateur, lienPlein, adressesParcours } from '../noyau/liens.js';
 import { qrSvg, qrPng, qrTropLong } from '../noyau/qr.js';
 import { poidsTexte, quand } from '../noyau/texte.js';
+import { dureePrevue } from '../noyau/trace.js';
 import { recadrer } from '../noyau/images.js';
 import { github } from '../services/github.js';
 import { driveConfigure, driveOuvert, connecterDrive, publierSurDrive } from '../services/drive.js';
@@ -24,7 +25,7 @@ export async function relire(A, { titre = 'Relecture', suite = null } = {}) {
   const ICO = { bloque: ['circle-x', 'À corriger'], attention: ['triangle-alert', 'À vérifier'], conseil: ['lightbulb', 'Conseils'] };
   return dialogue({
     titre, large: true, boutons: suite ? [{ texte: 'Plus tard', valeur: null, classe: 'secondaire' }, ...(bloque ? [] : [{ texte: suite, valeur: 'suite' }])] : [{ texte: 'Fermer', valeur: null }],
-    corps: (fermer) => [h('ul', { class: 'infos relecture-infos' }, h('li', icone('flag', 18), `${A.projet.P.etapes.length} étapes`), M.distance > 50 && h('li', icone('footprints', 18), `${(M.distance / 1000).toFixed(1).replace('.', ',')} km à pied`), h('li', icone('clock', 18), `environ ${M.minutes < 60 ? `${M.minutes} min` : `${Math.floor(M.minutes / 60)} h ${String(M.minutes % 60).padStart(2, '0')}`}`), h('li', icone('download', 18), poidsTexte(M.poids))),
+    corps: (fermer) => [h('ul', { class: 'infos relecture-infos' }, h('li', icone('flag', 18), `${A.projet.P.etapes.length} étape${A.projet.P.etapes.length > 1 ? 's' : ''}`), M.distance > 50 && h('li', icone('footprints', 18), `${(M.distance / 1000).toFixed(1).replace('.', ',')} km à pied`), h('li', icone('clock', 18), `environ ${M.minutes < 60 ? `${M.minutes} min` : `${Math.floor(M.minutes / 60)} h ${String(M.minutes % 60).padStart(2, '0')}`}`), h('li', icone('download', 18), poidsTexte(M.poids))),
       l.length ? ['bloque', 'attention', 'conseil'].map((n) => { const s = l.filter((x) => x.niveau === n); return s.length > 0 && h('section', { class: `relecture ${n}` }, h('h3', icone(ICO[n][0], 20), `${ICO[n][1]} (${s.length})`), h('ul', s.map((x) => h('li', x.etape || x.quete || (x.section && x.section !== 'publier') ? h('button', { type: 'button', onclick: () => { fermer(null); A.allerAuProbleme(x); } }, x.texte, icone('chevron-right', 16)) : x.texte)))); }) : h('p', { class: 'note' }, icone('circle-check', 20), 'Rien à signaler. Beau travail !')],
   });
 }
@@ -141,7 +142,7 @@ async function majCatalogue(A, g, { V, cle, version, depot, fichiers }) {
   if (veut) {
     const im = P.image || P.etapes.find((e) => e.photo)?.photo, d = V.options.rendezVous?.position || V.etapes.find((e) => e.position)?.position, M = mesures(V);
     if (im) { try { const b = await recadrer(await projet.adresse(im), { x: 0, y: 0, l: 1, h: 1 }, 640, 0.75); fichiers.push({ chemin: `parcours/${P.id}.jpg`, octets: new Uint8Array(await b.arrayBuffer()) }); } catch { /* sans image */ } }
-    l.unshift({ id: P.id, k: cle, ...(depot !== config.depotParcours ? { d: depot } : {}), titre: V.titre, resume: V.fiche.resume || V.sousTitre, lieu: V.fiche.lieu, ...(d ? { lat: +d.lat.toFixed(4), lon: +d.lon.toFixed(4) } : {}), etapes: V.etapes.length, duree: V.fiche.duree || `${Math.max(20, Math.round(M.minutes / 10) * 10)} min`, distance: V.fiche.distance || (M.distance > 100 ? `${(M.distance / 1000).toFixed(1).replace('.', ',')} km` : ''), difficulte: V.fiche.difficulte, age: V.fiche.age, poussette: !!V.fiche.poussette, controle: V.fiche.controle, langues: [V.langue || 'fr', ...Object.keys(V.traductions || {}).filter((k) => Object.values(V.traductions[k]).some(Boolean))], ...(V.traductions?.en ? { en: { titre: V.traductions.en.titre || V.titre, resume: V.traductions.en['fiche.resume'] || V.traductions.en.sousTitre || '', age: V.traductions.en['fiche.age'] || V.fiche.age } } : {}), auteur: V.auteur, image: !!im, v: version });
+    l.unshift({ id: P.id, k: cle, ...(depot !== config.depotParcours ? { d: depot } : {}), titre: V.titre, resume: V.fiche.resume || V.sousTitre, lieu: V.fiche.lieu, ...(d ? { lat: +d.lat.toFixed(4), lon: +d.lon.toFixed(4) } : {}), etapes: V.etapes.length, duree: V.fiche.duree || dureePrevue(V), distance: V.fiche.distance || (M.distance > 100 ? `${(M.distance / 1000).toFixed(1).replace('.', ',')} km` : ''), difficulte: V.fiche.difficulte, age: V.fiche.age, poussette: !!V.fiche.poussette, controle: V.fiche.controle, langues: [V.langue || 'fr', ...Object.keys(V.traductions || {}).filter((k) => Object.values(V.traductions[k]).some(Boolean))], ...(V.traductions?.en ? { en: { titre: V.traductions.en.titre || V.titre, resume: V.traductions.en['fiche.resume'] || V.traductions.en.sousTitre || '', age: V.traductions.en['fiche.age'] || V.fiche.age } } : {}), auteur: V.auteur, image: !!im, v: version });
   }
   return { chemin: 'parcours/catalogue.json', octets: new TextEncoder().encode(JSON.stringify({ rallyes: l }, null, 1)) };
 }

@@ -48,7 +48,7 @@ export function ecranEtape(jeu, zone) {
     if (s.etat === 'aller') tete.querySelector('.surtitre').append(' ', distanceEl);
     F.tete.append(tete, note);
     const fin = s.etat === 'aller' ? aller(jeu, F.corps, e, s, F) : epreuve(jeu, F.corps, e, s);
-    const arret = suivreEtape(jeu, e, { etat: distanceEl, note, surArrivee: F.surArrivee });
+    const arret = suivreEtape(jeu, e, { etat: distanceEl, note, surArrivee: F.surArrivee, surProche: F.surProche });
     return () => { arret(); F.fermer(); fin?.(); };
   }
   zone.append(tete);
@@ -115,6 +115,7 @@ function aller(jeu, zone, e, s, F = null) {
     } });
     pied.append(b);
     if (F) F.surArrivee = (la) => { if (la && !b.classList.contains('arrive') && !manque) sonnerArrivee(); b.classList.toggle('arrive', la); };
+    if (F) F.surProche = () => { if (!b.disabled) etat.textContent = ''; }; // « encore 90 m » n'est plus vrai
   }
   if (d.qr || !ici && !d.mot) {
     (ici ? actions : pied).append(bouton(t('Scanner le QR de l’étape'), { icone: 'scan-qr-code', classe: ici ? 'secondaire' : 'grand', onclick: async () => {
@@ -168,7 +169,7 @@ function epreuve(jeu, zone, e, s) {
     if (moi !== tour || !scene.isConnected) return;
     const corps = h('div', { class: `ep ep-${m.type}` });
     scene.replaceChildren(...[plusieurs() && h('div', { class: 'facon-tete' }, icone(EPREUVES[m.type].icone, 20), h('b', e.enchainer ? t('Réponse {n} sur {total}', { n: e.repondre.indexOf(m) + 1, total: e.repondre.length }) : t(EPREUVES[m.type].nom)), P.options.points && h('span', { class: 'pastille' }, tn(M.pointsDe(m), '{n} point', '{n} points')), !e.enchainer && h('button', { type: 'button', class: 'lien', onclick: choisir }, t('Autre façon'))), m.consigne && h('div', { class: 'consigne' }, texteRiche(m.consigne)), corps].filter(Boolean));
-    let fait = false;
+    let fait = false, refusLe = 0;
     const etat = ((s.donnees ||= {})[m.id] ||= {});
     const ctx = {
       P, etape: e, etat, titre: e.nom, codeRecu: jeu.codeRecu,
@@ -190,8 +191,13 @@ function epreuve(jeu, zone, e, s) {
         };
         r.delai && !mouvementReduit() ? setTimeout(suite, r.delai) : suite();
       },
-      faux: ({ message: x, silencieux, leger } = {}) => {
+      faux: ({ message: x, silencieux, leger, reponse } = {}) => {
         if (fait) return;
+        // La même réponse renvoyée (un doigt qui tape deux fois) ne coûte qu'une erreur
+        const meme = reponse != null && String(reponse).trim().toLowerCase() === etat.refusee;
+        if (reponse != null) etat.refusee = String(reponse).trim().toLowerCase();
+        if (meme) { if (Date.now() - refusLe > 1200) dire(t('Vous avez déjà essayé cette réponse.'), 'non'); refusLe = Date.now(); return; }
+        refusLe = Date.now();
         if (!leger) M.repondreFaux(partie, e.id);
         jeu.garder();
         jingle('faux');

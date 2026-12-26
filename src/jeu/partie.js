@@ -91,9 +91,11 @@ export function maxEtape(e) {
 export const coutIndices = (e, s) => e.indices.slice(0, s.indices || 0).reduce((t, i) => t + (+i.cout || 0), 0)
   + Object.entries(s.devoile || {}).reduce((t, [id, n]) => t + n * (+(e.medias.find((m) => m.id === id)?.cout ?? 1) || 0), 0);
 
+export const moitie = (e) => Math.round(maxEtape(e) / 2);
 /* Points d'une étape terminée. gagnes : somme des points des réponses justes, déjà multipliés par leur part. */
 export function calculer(P, e, s) {
-  if (s.etat === 'impossible') return Math.round(maxEtape(e) / 2);
+  // Seul en promenade, un lieu fermé rapporte la moitié. En équipes, c'est à l'organisateur de rendre des points : sinon, il suffirait de tout déclarer impossible
+  if (s.etat === 'impossible') return P.options.equipes === 'aucune' ? moitie(e) : 0;
   if (s.etat !== 'faite') return 0;
   if (!e.repondre.length) return maxEtape(e);
   const reps = Object.values(s.reponses).filter((r) => r.juste), gagnes = reps.reduce((t, r) => t + r.gagne, 0);

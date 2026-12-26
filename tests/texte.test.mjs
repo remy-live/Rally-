@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comparer, nombre, date, cle, fautes, distanceTexte, slug } from '../src/noyau/texte.js';
+import { comparer, nombre, date, cle, fautes, distanceTexte, slug, nombreEnLettres } from '../src/noyau/texte.js';
 
 test('réponses écrites tolérantes', () => {
   const ok = [['Le Lion', 'lion'], ['lions', 'lion'], ['LION', 'Lion'], ['l’église', 'eglise'], ['une boussole', 'Boussole'], ['bousole', 'boussole'], ['chateua', 'château'], ['œuf', 'oeuf'], ['saint nicolas', 'Saint-Nicolas'], ['les chevaux', 'chevaux']];
@@ -43,4 +43,10 @@ test('divers', () => {
   assert.equal(distanceTexte(1240), '1,2 km');
   assert.equal(distanceTexte(237), '235 m');
   assert.equal(slug('L’Anniversaire de Zoé !'), 'l-anniversaire-de-zoe');
+});
+test('les nombres écrits en lettres', () => {
+  for (const [m, n] of [['quarante-huit', 48], ['Vingt et un', 21], ['soixante-dix', 70], ['soixante et onze', 71], ['quatre-vingts', 80], ['quatre-vingt-dix-neuf', 99], ['cent', 100], ['deux cents', 200], ['trois cent soixante', 360], ['dix-huit', 18], ['une', 1], ['nonante', 90], ['mille', 1000]]) assert.equal(nombreEnLettres(m), n, m);
+  for (const m of ['chat', 'deux trois', 'cent chats', '', 'vingt cent']) assert.equal(nombreEnLettres(m), null, m);
+  assert.equal(comparer('quarante-huit', ['48']), 'juste');
+  assert.equal(comparer('quarante-sept', ['48']), 'faux');
 });

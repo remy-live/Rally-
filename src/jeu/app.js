@@ -397,14 +397,16 @@ async function brancherDirect() {
     renvoyerPreuves();
   } catch (e) { console.warn('Direct indisponible', e); }
 }
-let enAttente = null, dernierEnvoi = 0;
-/* Au plus un message toutes les 12 secondes : le dernier état remplace les précédents */
+let enAttente = null, dernierEnvoi = 0, presse = false;
+/* Au plus un message toutes les 12 secondes : le dernier état remplace les précédents, sauf une alerte sur le point de partir */
 function evenement(quoi) {
   jeu.garder();
   if (jeu.discret || !jeu.direct || !jeu.P.options.direct) return;
   const urgent = ['depart', 'fin', 'impossible'].includes(quoi), delai = urgent ? 0 : Math.max(800, 12000 - (Date.now() - dernierEnvoi));
+  if (presse && !urgent) return; // l'alerte part à l'instant, avec l'état du moment
   clearTimeout(enAttente);
-  enAttente = setTimeout(() => direEtat(quoi), delai);
+  presse = urgent;
+  enAttente = setTimeout(() => { presse = false; direEtat(quoi); }, delai);
 }
 /* Sans réseau, le dernier état attend : il repartira au retour du signal */
 let aRedire = null;

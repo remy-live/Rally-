@@ -4,7 +4,7 @@ import { t, tn, langueActive } from '../noyau/langue.js';
 import { nbFr } from '../noyau/texte.js';
 import { boutonLire } from './medias.js';
 import { COULEURS_EQUIPE, etapesPrincipales } from './partie.js';
-import { REGLAGES } from '../noyau/format.js';
+import { dureePrevue } from '../noyau/trace.js';
 import { logo } from '../noyau/dessins.js';
 import { suiviPrevu } from './suivi.js';
 
@@ -19,7 +19,7 @@ export function emblemeDe(jeu, taille) {
 }
 export function ecranDepart(jeu, zone, { frag, lancer }) {
   const { P } = jeu, o = P.options, n = etapesPrincipales(P).length, image = jeu.media(P.image) || null, defi = /^(\d+)~(.*)$/.exec(frag.b || '');
-  const infos = [[`flag`, tn(n, '{n} étape', '{n} étapes')], (P.fiche.duree || REGLAGES[P.reglage].duree !== 'libre') && ['clock', P.fiche.duree || t(REGLAGES[P.reglage].duree)], P.fiche.distance && ['footprints', P.fiche.distance], P.quetes.length && ['sparkles', tn(P.quetes.length, '{n} quête', '{n} quêtes')], P.fiche.difficulte && P.fiche.public && ['star', t(P.fiche.difficulte)], P.fiche.age && ['user', P.fiche.age]].filter(Boolean);
+  const infos = [[`flag`, tn(n, '{n} étape', '{n} étapes')], ['clock', P.fiche.duree || t('environ {d}', { d: dureePrevue(P) })], P.fiche.distance && ['footprints', P.fiche.distance], P.quetes.length && ['sparkles', tn(P.quetes.length, '{n} quête', '{n} quêtes')], P.fiche.difficulte && P.fiche.public && ['star', t(P.fiche.difficulte)], P.fiche.age && ['user', P.fiche.age]].filter(Boolean);
   const choix = { nom: '', couleur: Math.floor(Math.random() * 8), numero: Math.min(o.nbEquipes, Math.max(1, +frag.n || 1)), membres: 4 };
   const parNumero = o.equipes === 'numero' || o.ordre === 'rotation', equipes = o.equipes !== 'aucune';
 

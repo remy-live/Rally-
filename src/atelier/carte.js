@@ -158,10 +158,11 @@ export async function carteEditeur(A, zone) {
 /* ---------- Choisir un point : la carte glisse sous un repère fixe ---------- */
 export function choisirPoint({ depart, centre, titre = 'Choisir un point', autres = [] }) {
   return new Promise((rendre) => {
-    let carte = null, fini = false;
+    let carte = null, fini = false, cherche = null;
     const div = h('div', { class: 'carte-fond' }), ou = h('p', { class: 'aide centre', role: 'status' });
     const d = h('dialog', { class: 'boite large choix-point', 'aria-label': titre }, h('div', { class: 'boite-tete' }, h('h2', titre), h('button', { type: 'button', class: 'btn rond discret', 'aria-label': 'Fermer', onclick: () => finir(null) }, icone('x'))),
-      h('div', { class: 'point-zone' }, div, h('div', { class: 'viseur', 'aria-hidden': 'true' }, icone('crosshair', 44))), ou, h('div', { class: 'boite-pied' }, h('button', { type: 'button', class: 'btn secondaire', onclick: () => finir(null) }, 'Annuler'), h('button', { type: 'button', class: 'btn', onclick: () => { const c = carte?.getCenter(); finir(c ? { lat: c.lat, lon: c.lng } : null); } }, icone('check', 20), h('span', 'Placer ici'))));
+      h('div', { class: 'point-zone' }, div, h('div', { class: 'viseur', 'aria-hidden': 'true' }, icone('crosshair', 44))), ou, h('div', { class: 'boite-pied' }, h('button', { type: 'button', class: 'btn secondaire', onclick: () => finir(null) }, 'Annuler'), h('button', { type: 'button', class: 'btn', onclick: () => { const c = carte?.getCenter(); // Lieu cherché, carte encore en vol : c'est lui qu'on veut, pas l'endroit survolé
+        const vol = cherche && !cherche.bouge, p = vol ? cherche : c && { lat: c.lat, lon: c.lng }; finir(p ? { lat: p.lat, lon: p.lon, ...(cherche && distance(p, cherche) < 60 ? { nom: cherche.nom, lieu: cherche.detail } : {}) } : null); } }, icone('check', 20), h('span', 'Placer ici'))));
     const finir = (v) => { if (fini) return; fini = true; carte?.remove(); d.close(); d.remove(); rendre(v); };
     d.addEventListener('cancel', (e) => { e.preventDefault(); finir(null); });
     document.body.append(d);
@@ -172,10 +173,11 @@ export function choisirPoint({ depart, centre, titre = 'Choisir un point', autre
       if (fini) return carte.remove();
       carte.addControl(new L.NavigationControl({ showCompass: false }), 'bottom-right');
       autres.forEach((x) => new L.Marker({ element: h('span', { class: 'repere-etape petit' }, x.n) }).setLngLat([x.lon, x.lat]).addTo(carte));
-      const moi = bouton('', { icone: 'focus', classe: 'rond secondaire', titre: 'Où je suis', onclick: (e) => maPosition(carte, e.currentTarget) });
-      d.querySelector('.point-zone').append(h('div', { class: 'carte-haut' }, champRecherche(carte), moi));
+      const moi = bouton('', { icone: 'focus', classe: 'rond secondaire', titre: 'Où je suis', onclick: (e) => { cherche = null; maPosition(carte, e.currentTarget); } });
+      d.querySelector('.point-zone').append(h('div', { class: 'carte-haut' }, champRecherche(carte, (x) => { cherche = { lat: x.lat, lon: x.lon, nom: x.nom, detail: x.detail }; }), moi));
       const dire = differer(async () => { if (fini || carte.getZoom() < 14) return void (ou.textContent = 'Zoomez pour être précis.'); const c = carte.getCenter(); const s = await situer({ lat: c.lat, lon: c.lng }).catch(() => null); if (!fini) ou.textContent = s ? [s.rue || s.nom, s.ville].filter(Boolean).join(', ') : ''; }, 700);
       carte.on('moveend', dire);
+      carte.on('movestart', (e) => { if (e.originalEvent && cherche) cherche.bouge = true; });
     })().catch(() => { ou.textContent = 'La carte ne se charge pas. Vérifiez la connexion.'; });
   });
 }

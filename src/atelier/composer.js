@@ -15,14 +15,20 @@ export function genreDe(t) {
   if (FERME.test(t.access || '') || t.memorial === 'stolperstein' || t.abandoned === 'yes') return null;
   if (t.amenity === 'lavoir' || /^(lavoir|wash_?house)$/.test(t.historic || '') || /^(ancien )?lavoir\b/i.test(n)) return 'lavoir';
   const parNom = /^(statue|buste)\b/i.test(n) ? 'statue' : null;
+  // Une tour à cloches n'est pas un rempart, un hôtel particulier n'est pas un château
+  const tour = () => { const type = t['tower:type'] || ''; return /^(bell_tower|clock|campanile|minaret)$/.test(type) || /\b(clocher|beffroi|campanile)\b/i.test(n) ? 'clocher' : /^(defensive|watchtower)$/.test(type) ? 'rempart' : type === 'observation' ? 'vue' : /^(communication|cooling|lighting|siren|radar|hose_drying|training)$/.test(type) ? null : 'tour'; };
+  const demeure = /^h[oô]tel (?!de ville|dieu)/i.test(n) ? 'hotel' : t.historic === 'manor' || t.castle_type === 'manor' || /^(manoir|maison|villa|logis|gentilhommi[eè]re)\b/i.test(n) ? 'demeure' : null;
   switch (t.historic) {
     case 'memorial': case 'monument': case 'wayside_memorial':
-      if (t.memorial === 'war_memorial' || /monument aux morts/i.test(n)) return 'memoire';
+      // Les questions du monument aux morts parlent de 1914-1918 : un mémorial qui porte un autre nom a les siennes
+      if (/(monument|m[ée]morial) (aux|des) morts|morts pour la france|1914/i.test(n)) return 'memoire';
+      if (t.memorial === 'war_memorial') return n ? 'memorial' : 'memoire';
       if (t.memorial === 'plaque') return 'plaque';
       return parNom || (/^(statue|bust|sculpture)$/.test(t.memorial || '') ? 'statue' : 'monument');
-    case 'castle': case 'manor': case 'palace': return 'chateau';
+    case 'castle': case 'manor': case 'palace': case 'mansion': return demeure || (t.historic === 'mansion' ? 'demeure' : 'chateau');
     case 'city_gate': return 'porte';
-    case 'citywalls': case 'fort': case 'tower': return 'rempart';
+    case 'citywalls': case 'fort': return 'rempart';
+    case 'tower': return tour();
     case 'ruins': case 'archaeological_site': return n || t['ruins'] ? 'ruines' : null;
     case 'wayside_cross': case 'wayside_shrine': return 'croix';
     case 'milestone': case 'boundary_stone': return 'borne';
@@ -41,7 +47,7 @@ export function genreDe(t) {
     case 'theatre': return 'theatre';
     case 'cinema': return 'cinema';
     case 'school': case 'college': return n ? 'ecole' : null;
-    case 'clock': return 'horloge';
+    case 'clock': return t.display === 'sundial' || /cadran solaire/i.test(n) ? 'cadran' : 'horloge';
     case 'post_box': return 'lettres';
     default:
   }
@@ -55,11 +61,11 @@ export function genreDe(t) {
   switch (t.man_made) {
     case 'water_well': return 'puits';
     case 'windmill': case 'watermill': return 'moulin';
-    case 'lighthouse': return 'port';
+    case 'lighthouse': return 'phare';
     case 'bridge': return 'pont';
     case 'obelisk': return 'monument';
     case 'cross': return 'croix';
-    case 'tower': return /^(bell_tower|defensive|watchtower|monument|observation|clock)$/.test(t['tower:type'] || '') || t.historic ? 'rempart' : null;
+    case 'tower': return t['tower:type'] ? tour() : null;
     default:
   }
   switch (t.leisure) {
@@ -102,7 +108,7 @@ export const PUBLICS = {
   petits: { nom: 'Petits, dès 6 ans', niveaux: [1], reglage: 'balade', allure: 0.62 },
   famille: { nom: 'Famille', niveaux: [1, 2], reglage: 'balade', allure: 0.85 },
   amis: { nom: 'Fête, amis', niveaux: [1, 2], reglage: 'fete', allure: 1 },
-  classe: { nom: 'Classe', niveaux: [1, 2], reglage: 'classe', allure: 0.95 },
+  classe: { nom: 'Classe en sortie', niveaux: [1, 2], reglage: 'classe', allure: 0.95 },
   adultes: { nom: 'Adultes', niveaux: [2, 3], reglage: 'balade', allure: 1 },
 };
 export const DUREES = [45, 60, 90, 120];
@@ -158,20 +164,28 @@ export function choisir({ depart, lieux, nombre, longueur, graine = 1, fixes = [
 const FAMILLE = { photo: 'photo', dessin: 'creer', texte: 'creer' };
 const famille = (e) => FAMILLE[e.t] || 'question';
 const enigmesDe = (banque, genre, role) => { const l = [genre, GENRES[genre].aussi].filter(Boolean); return banque.filter((e) => e.role === role && l.includes(e.lieu)); };
-/* Rend, pour chaque lieu : { aller, jouer, observer: [] }. Pas deux fois la même, et des épreuves variées. */
-export function attribuer(lieux, banque, { publicVise = 'famille', style = 'melange', graine = 1 }) {
+/* « Mon tout est une petite église » ne mène qu'à une chapelle, et l'horloge du clocher qu'à un clocher */
+const PRECIS = [[/^la chapelle$/i, /chapelle/i], [/^le clocher$/i, /clocher|beffroi|campanile/i], [/^le marché$/i, /march[ée]/i], [/^la balançoire$/i, /balan[çc]oire/i]];
+const convient = (e, x) => { const mot = e.p?.[e.b[0]] || ''; return x.genre === 'clocher' || PRECIS.every(([m, n]) => !m.test(mot) || n.test(x.nom)); };
+/* Rend, pour chaque lieu : { aller, jouer, observer: [] }. Pas deux fois la même, et des épreuves variées. evites : les questions déjà montrées. tenues : par lieu, les énigmes à ne pas changer. */
+export function attribuer(lieux, banque, { publicVise = 'famille', style = 'melange', graine = 1, evites = null, tenues = null }) {
   const alea = hasard(graine * 7 + 3), { niveaux } = PUBLICS[publicVise], pris = new Set(), tirer = (l, note) => l.map((e) => [note(e) + alea() * 1.6, e]).sort((a, b) => b[0] - a[0])[0]?.[1] || null;
   const envie = { melange: { question: 1.6, photo: 1.2, creer: 0.9 }, enigmes: { question: 3, photo: 0.4, creer: 0.4 }, photos: { question: 0, photo: 3, creer: 0.8 } }[style];
   let avant = null;
   const compte = {}; // un dessin de temps en temps, pas à chaque étape
+  // En classe, une étape sur trois environ fait des maths : assez pour travailler, pas au point de poser toujours la même question
+  let maths = Math.max(1, Math.round(lieux.length / 3));
+  for (const x of lieux) { const i = tenues?.get(x.id); if (i?.aller) pris.add(i.aller.q); if (i?.jouer) { pris.add(i.jouer.q); compte[i.jouer.t] = (compte[i.jouer.t] || 0) + 1; if (i.jouer.m) maths--; } }
   return lieux.map((x) => {
-    const { grave } = GENRES[x.genre];
+    const { grave } = GENRES[x.genre], tenue = tenues?.get(x.id);
+    if (tenue) { avant = tenue.jouer ? famille(tenue.jouer) : avant; return tenue; }
     const bons = (l) => { const libre = l.filter((e) => !pris.has(e.q)); return libre.filter((e) => niveaux.includes(e.n)).length ? libre.filter((e) => niveaux.includes(e.n)) : libre.filter((e) => e.n <= Math.max(...niveaux) + (publicVise === 'petits' && !grave ? 0 : 1)); };
-    const aller = tirer(bons(enigmesDe(banque, x.genre, 'aller')), () => 0);
+    const aller = tirer(bons(enigmesDe(banque, x.genre, 'aller').filter((e) => convient(e, x))), (e) => (evites?.has(e.q) ? -1.5 : 0));
     if (aller) pris.add(aller.q);
-    let jouer = tirer(bons(enigmesDe(banque, x.genre, 'jouer')), (e) => envie[famille(e)] - (famille(e) === avant && style === 'melange' ? 1.4 : 0) - (famille(e) === 'question' || (e.t === 'photo' && style === 'photos') ? 0 : 0.9 * (compte[e.t] || 0)) + (e.m && publicVise === 'classe' ? 1.5 : 0) - (e.m && publicVise === 'petits' ? 1 : 0));
+    let jouer = tirer(bons(enigmesDe(banque, x.genre, 'jouer')), (e) => envie[famille(e)] - (famille(e) === avant && style === 'melange' ? 1.4 : 0) - (famille(e) === 'question' || (e.t === 'photo' && style === 'photos') ? 0 : 0.9 * (compte[e.t] || 0)) + (e.m && publicVise === 'classe' ? (maths > 0 ? 0.4 : -1) : 0) - (evites?.has(e.q) ? 1.5 : 0) - (e.m && publicVise === 'petits' ? 1 : 0));
     // Rien pour ce lieu à ce niveau : un défi qui se joue partout
     if (!jouer && !grave) jouer = tirer(banque.filter((e) => e.cat === 'Défis photo' && !pris.has(e.q)), () => 0);
+    if (jouer?.m) maths--;
     if (jouer) { pris.add(jouer.q); avant = famille(jouer); compte[jouer.t] = (compte[jouer.t] || 0) + 1; }
     return { aller, jouer, observer: enigmesDe(banque, x.genre, 'observer').slice().sort((a, b) => a.n - b.n).slice(0, 3) };
   });
@@ -181,13 +195,22 @@ export function attribuer(lieux, banque, { publicVise = 'famille', style = 'mela
 const voyelle = /^[aeiouyhâàéèêëîïôöûü]/i;
 export const deVille = (v) => (/^le /i.test(v) ? `du ${v.slice(3)}` : /^les /i.test(v) ? `des ${v.slice(4)}` : voyelle.test(v) ? `d’${v}` : `de ${v}`);
 export const aVille = (v) => (/^le /i.test(v) ? `au ${v.slice(3)}` : /^les /i.test(v) ? `aux ${v.slice(4)}` : `à ${v}`);
+const minuscule = (x) => x.charAt(0).toLowerCase() + x.slice(1), sansArticle = (x) => x.replace(/^(l’|les? |la |une? |au |à la |à l’)/i, '');
+/* « le château » + « Château royal de Senlis » → « le Château royal de Senlis » ; « une statue » + « Diane au Cerf » → « une statue : Diane au Cerf » */
+export function lieuTrouve(mot, nom) {
+  const m = minuscule(mot), nu = sansArticle(m);
+  if (!nom) return m;
+  if (!nom.toLowerCase().startsWith(nu.toLowerCase())) return `${m} : ${nom}`;
+  const article = m.slice(0, m.length - nu.length).replace(/^une /, 'la ').replace(/^un /, 'le '), elision = /^(l[ea] )$/.test(article) && voyelle.test(nom);
+  return `${elision ? 'l’' : article}${nom}`;
+}
 const majuscule = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 const BINGO = ['un chat à une fenêtre', 'une porte bleue', 'une plume', 'une fleur jaune', 'un cœur, n’importe où', 'un nombre à trois chiffres', 'une très vieille pierre', 'un oiseau posé', 'une girouette'];
 
 /* ---------- Le rallye ---------- */
-/* chemins : un tronçon par intervalle (départ, étapes…, départ), ou null. Rend un parcours complet, entièrement modifiable. */
-export function fabriquerRallye({ depart, lieux, chemins, banque, publicVise = 'famille', style = 'melange', duree = 60, ville = '', rue = '', graine = 1 }) {
-  const pub = PUBLICS[publicVise], P = nouveauParcours(pub.reglage), idees = attribuer(lieux, banque, { publicVise, style, graine }), devine = style === 'enigmes' || style === 'melange';
+/* chemins : un tronçon par intervalle (départ, étapes…, départ), ou null. idees : les énigmes déjà choisies avec attribuer. Rend un parcours complet, entièrement modifiable. */
+export function fabriquerRallye({ depart, lieux, chemins, banque, publicVise = 'famille', style = 'melange', ville = '', rue = '', graine = 1, idees = attribuer(lieux, banque, { publicVise, style, graine }) }) {
+  const pub = PUBLICS[publicVise], P = nouveauParcours(pub.reglage), devine = style === 'enigmes' || style === 'melange';
   const noms = { melange: ['Le grand rallye', 'de'], enigmes: ['Les mystères', 'de'], photos: ['Chasse aux images', 'à'] }[style];
   Object.assign(P, {
     titre: ville ? `${noms[0]} ${noms[1] === 'de' ? deVille(ville) : aVille(ville)}` : noms[0], sousTitre: { petits: 'Pour les petits explorateurs', famille: 'À faire en famille', amis: 'En équipes', classe: 'En équipes', adultes: 'Pour curieux de tout âge' }[publicVise],
@@ -209,13 +232,13 @@ export function fabriquerRallye({ depart, lieux, chemins, banque, publicVise = '
     if (jouer) poserEnigme(e, jouer);
     if (pub.reglage !== 'fete') e.repondre.forEach((m) => { if (m.validation === 'vote') m.validation = 'honneur'; });
     const mot = secret && aller.p[aller.b[0]];
-    e.reussite = secret ? `Bien trouvé ! C’était ${mot.charAt(0).toLowerCase()}${mot.slice(1)}${x.nom && !x.nom.toLowerCase().startsWith(mot.replace(/^(l’|les? |la |une? )/i, '').toLowerCase()) ? ` : ${x.nom}` : ''}.` : '';
+    e.reussite = secret ? `Bien trouvé ! C’était ${lieuTrouve(mot, x.nom)}.` : '';
     e.note = ['Étape proposée automatiquement, d’après OpenStreetMap. Allez voir : est-ce ouvert, visible, sans danger ? Le repère est posé au milieu du lieu, glissez-le devant l’entrée.', observer.length && `À demander sur place, si la réponse s’y trouve :\n${observer.map((o) => `• ${o.q}`).join('\n')}`].filter(Boolean).join('\n\n');
     return e;
   });
   if (chemins?.length) P.trace = { l: chemins.filter((l) => l.length > 1).map((l) => encoder(simplifier(l, 3))), origine: 'chemins', montrer: style !== 'enigmes' };
   if (publicVise !== 'adultes') P.quetes.push({ id: identifiant(5), type: 'bingo', nom: 'Bingo du promeneur', consigne: 'Ouvrez l’œil en marchant. Qui trouve tout ?', bonus: 9, apres: null, photo: false, validation: 'honneur', cases: BINGO.slice() });
-  Object.assign(P.fiche, { lieu: ville, duree: duree < 60 ? `${duree} min` : `${Math.floor(duree / 60)} h${duree % 60 ? ` ${duree % 60}` : ''}`, age: { petits: 'Dès 6 ans', famille: 'Dès 8 ans', adultes: 'Dès 14 ans' }[publicVise] || '', difficulte: publicVise === 'adultes' ? 'Moyen' : 'Facile' });
+  Object.assign(P.fiche, { lieu: ville, age: { petits: 'Dès 6 ans', famille: 'Dès 8 ans', adultes: 'Dès 14 ans' }[publicVise] || '', difficulte: publicVise === 'adultes' ? 'Moyen' : 'Facile' });
   if (seul) P.options.nbEquipes = 1;
   return P;
 }

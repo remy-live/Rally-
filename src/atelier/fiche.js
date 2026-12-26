@@ -73,7 +73,7 @@ function lieu(A, id, e, o) {
     const zd = h('div', { class: 'bloc' });
     const deblocage = () => {
       const d = outils(projet, () => e().deblocage, { groupe: `${id}.deb` }), refaire = { apres: () => { deblocage(); maj(); } };
-      zd.replaceChildren(...[h('span', { class: 'etiquette' }, 'Ce qui débloque l’épreuve'), d.coche('Être sur place (GPS)', 'position', refaire), d.coche('Scanner le QR collé sur place', 'qr', refaire), d.coche('Taper un mot trouvé sur place', 'mot', refaire),
+      zd.replaceChildren(...[h('span', { class: 'etiquette' }, 'Ce qui débloque l’épreuve (un seul suffit)'), d.coche('Être sur place (GPS)', 'position', refaire), d.coche('Scanner le QR collé sur place', 'qr', refaire), d.coche('Taper un mot trouvé sur place', 'mot', refaire),
         (e().deblocage.qr || e().deblocage.mot) && h('div', { class: 'mot-secret' }, o.texte(e().deblocage.qr ? 'Mot imprimé sous le QR' : 'Le mot à trouver', 'mot', { max: 40, aide: e().deblocage.qr ? 'Il dépanne si le QR est abîmé.' : 'Un mot vraiment visible sur place : une enseigne, une plaque…' }), bouton('', { icone: 'shuffle', classe: 'rond petit secondaire', titre: 'Un autre mot', onclick: () => { projet.changer((P) => { e().mot = motAuHasard(P.etapes.map((x) => x.mot)); }); deblocage(); } })),
         h('p', { class: 'aide' }, !e().deblocage.position && !e().deblocage.qr && !e().deblocage.mot ? 'Rien : l’épreuve s’affiche tout de suite.' : `Code de secours de l’étape : ${e().secours}`)].filter(Boolean));
     };
@@ -161,7 +161,7 @@ function recompense(A, id, e, o) {
     const majR = () => c.resumer(resume());
     zo.addEventListener('change', majR);
     return [o.long('Message de réussite', 'reussite', { lignes: 2, placeholder: 'Bien vu !' }), o.long('Le fin mot de l’histoire', 'explication', { aide: 'L’explication, l’anecdote : après l’épreuve, et sur l’écran de fin.' }), rec.long('Un indice gagné', 'indice', { lignes: 2, aide: 'Pour l’énigme finale. Il reste visible dans le sac.' }), zo,
-      h('div', { class: 'deux-col' }, rec.texte('Morceau du code final', 'morceau', { max: 12, placeholder: '7' }), rec.texte('Lettre', 'lettre', { max: 1, placeholder: 'A', aide: 'Pour « Lettres ramassées »' }))];
+      h('div', { class: 'deux-col' }, rec.texte('Morceau du code final', 'morceau', { max: 12, placeholder: '7', aide: 'Le code du trésor se règle dans « Fin »' }), rec.texte('Lettre', 'lettre', { max: 1, placeholder: 'A', aide: 'Pour la quête « Lettres ramassées »' }))];
   });
   return c;
 }

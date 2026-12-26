@@ -7,13 +7,14 @@
 @font-face { font-family: 'Rallye Ronde'; font-weight: 400 700; font-display: swap; size-adjust: 96%; src: url(../polices/titre-ronde.woff2) format('woff2'); }
 @font-face { font-family: 'Rallye Elegante'; font-weight: 400 700; font-display: swap; size-adjust: 94%; src: url(../polices/titre-elegante.woff2) format('woff2'); }
 @font-face { font-family: 'Rallye Main'; font-weight: 400 700; font-display: swap; size-adjust: 108%; src: url(../polices/titre-main.woff2) format('woff2'); }
-@font-face { font-family: 'Rallye Pirate'; font-weight: 400 700; font-display: swap; size-adjust: 114%; src: url(../polices/titre-pirate.woff2) format('woff2'); }
+/* Dans ces trois-là, les chiffres se lisent mal (le 0 passe pour un 8) : Barlow les écrit à leur place */
+@font-face { font-family: 'Rallye Pirate'; font-weight: 400 700; font-display: swap; size-adjust: 114%; src: url(../polices/titre-pirate.woff2) format('woff2'); unicode-range: U+0-2F, U+3A-10FFFF; }
 @font-face { font-family: 'Rallye Frisson'; font-weight: 400 700; font-display: swap; size-adjust: 100%; src: url(../polices/titre-frisson.woff2) format('woff2'); }
-@font-face { font-family: 'Rallye Western'; font-weight: 400 700; font-display: swap; size-adjust: 80%; src: url(../polices/titre-western.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Western'; font-weight: 400 700; font-display: swap; size-adjust: 80%; src: url(../polices/titre-western.woff2) format('woff2'); unicode-range: U+0-2F, U+3A-10FFFF; }
 @font-face { font-family: 'Rallye BD'; font-weight: 400 700; font-display: swap; size-adjust: 104%; src: url(../polices/titre-bd.woff2) format('woff2'); }
 @font-face { font-family: 'Rallye Pixel'; font-weight: 400 700; font-display: swap; size-adjust: 112%; src: url(../polices/titre-pixel.woff2) format('woff2'); }
 @font-face { font-family: 'Rallye Futur'; font-weight: 400 700; font-display: swap; size-adjust: 90%; src: url(../polices/titre-futur.woff2) format('woff2'); }
-@font-face { font-family: 'Rallye Hiver'; font-weight: 400 700; font-display: swap; size-adjust: 108%; src: url(../polices/titre-hiver.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Hiver'; font-weight: 400 700; font-display: swap; size-adjust: 108%; src: url(../polices/titre-hiver.woff2) format('woff2'); unicode-range: U+0-2F, U+3A-10FFFF; }
 
 :root {
   color-scheme: light;
@@ -109,7 +110,7 @@ form .boite-pied { border: 0; padding: 1rem 0 0; }
 .menu-item { display: flex; gap: .9rem; align-items: center; width: 100%; min-height: 54px; padding: .5rem .8rem; background: none; border: 0; border-radius: 12px; text-align: left; }
 .menu-item b { display: block; font-weight: 600; } .menu-item small { color: var(--doux); display: block; line-height: 1.3; } .menu-item .ico { color: var(--accent); } .menu-item.danger, .menu-item.danger .ico { color: var(--ko); } .menu-item:disabled { opacity: .45; }
 @media (max-width: 620px) {
-  dialog.boite { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 20px 20px 0 0; max-height: 90dvh; }
+  dialog.boite, dialog.boite.large { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 20px 20px 0 0; max-height: 90dvh; }
   .boite-pied .btn { flex: 1; }
 }
 

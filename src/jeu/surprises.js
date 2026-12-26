@@ -18,14 +18,14 @@ export function guetter(jeu, surTrouvaille) {
   return jeu.gps.ecouter((p) => {
     if (!p || !(p.precision <= 45) || jeu.partie.fin) return;
     // Une boîte est ouverte, ou l'équipe est en train de répondre : ce sera pour le prochain pas
-    if (document.hidden || $('dialog[open]')) return;
+    if (document.hidden || $('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
     const s = placees(jeu).filter((x) => !trouvee(jeu, x)).map((x) => [distance(p, x.position), x]).filter(([d, x]) => d <= (x.position.rayon || 30) + Math.min(12, p.precision / 2)).sort((a, b) => a[0] - b[0])[0]?.[1];
     if (!s) return;
     (jeu.partie.surprises ||= {})[s.id] = Date.now();
     jeu.garder();
     jingle('recompense');
     vibrer([40, 60, 40, 60, 160]);
-    message(t('Surprise : {n}', { n: s.nom || t('regardez autour de vous') }), { type: 'succes', duree: 15000, action: t('Voir'), surAction: () => ouvrirSurprise(jeu, s.id) });
+    message(t('Surprise : {n}', { n: s.nom || t('regardez autour de vous') }), { type: 'succes', duree: 8000, action: t('Voir'), surAction: () => ouvrirSurprise(jeu, s.id) });
     surTrouvaille?.(s);
   });
 }

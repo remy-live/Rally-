@@ -94,11 +94,12 @@ body { padding: 0 var(--droite) 0 var(--gauche); }
   .volet { display: none; } .volet-liste { gap: .8rem; }
   .editeur[data-section=etapes]:not(.fiche-ouverte) .volet-liste { display: grid; } .editeur[data-section=etapes].fiche-ouverte .volet-fiche, .editeur[data-section=quetes] .volet-fiche, .editeur[data-section=fin] .volet-fiche, .editeur[data-section=style] .volet-fiche, .editeur[data-section=reglages] .volet-fiche { display: block; }
   .editeur[data-section=carte] { padding: 0; } .editeur[data-section=carte] .volet-carte { display: block; position: fixed; left: 0; right: 0; top: calc(60px + var(--haut)); bottom: calc(66px + var(--bas)); }
-  .partage-haut, .ligne-trad { grid-template-columns: 1fr; } .banque-filtres > :first-child { grid-column: 1 / -1; } .partage-haut .qr-cadre { max-width: 210px; } .messages { bottom: calc(84px + var(--bas)); } .deux-col { grid-template-columns: 1fr 1fr; }
+  .partage-haut, .ligne-trad { grid-template-columns: 1fr; } .banque-filtres > :first-child { grid-column: 1 / -1; } .partage-haut .qr-cadre { max-width: 210px; } .messages { bottom: calc(84px + var(--bas)); } .deux-col { grid-template-columns: 1fr 1fr; } .deux-col.une-sur-telephone { grid-template-columns: 1fr; } .sans-bureau { justify-content: center; margin-top: .4rem; } .sans-bureau .btn { flex: 1; }
   .maplibregl-ctrl-bottom-right { bottom: 4px; } .facon .points .pas > span { display: none; } .facon > header { gap: .45rem; padding-left: .7rem; } .facon > header { flex-wrap: nowrap; } .facon > header b { min-width: 0; } .facon .points .pas input { width: 46px; padding: 0 .2rem; }
 }
 /* ---------- Ordinateur ---------- */
 @media (min-width: 1000px) {
+  .sans-bureau { display: none; }
   .page-editeur { height: 100dvh; display: grid; grid-template-rows: auto 1fr; } .barre { gap: .6rem; }
   .editeur { min-height: 0; display: grid; grid-template-columns: 88px 330px minmax(380px, 1fr) minmax(320px, 36%); }
   .rubriques { order: -1; flex-direction: column; gap: .3rem; padding: .7rem .5rem; background: var(--surface); border-right: 1px solid var(--trait); } .rubriques button { min-height: 66px; } .rubriques .on { background: var(--surface2); }

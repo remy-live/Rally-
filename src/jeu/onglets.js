@@ -103,7 +103,7 @@ export function ongletSac(jeu, zone) {
 
 /* ---------- Aide ---------- */
 export function ongletAide(jeu, zone) {
-  const { P, partie } = jeu, o = P.options, rv = o.rendezVous || {}, e = M.etapeDe(P, partie.courante), enCours = e && !jeu.finie(e.id);
+  const { P, partie } = jeu, o = P.options, rv = o.rendezVous || {}, e = M.etapeDe(P, partie.courante), enCours = e && !jeu.finie(e.id), seul = o.equipes === 'aucune';
   const ligne = (ico, titre, aide, faire, plus = {}) => h('button', { type: 'button', class: 'menu-item', onclick: faire, ...plus }, icone(ico, 24), h('span', h('b', titre), aide && h('small', aide)));
   zone.append(h('header', { class: 'titre-onglet' }, h('h1', t('Besoin d’aide ?'))));
   const l = h('div', { class: 'menu-liste aide-liste' });
@@ -111,8 +111,8 @@ export function ongletAide(jeu, zone) {
   if (rv.texte || rv.position) l.append(ligne('house', t('Revenir au point de rendez-vous'), rv.texte, () => (rv.position ? guider({ cible: { ...rv.position, rayon: rv.position.rayon || 20 }, titre: t('Point de rendez-vous') }) : dialogue({ titre: t('Point de rendez-vous'), corps: texteRiche(rv.texte) }))));
   if (enCours) {
     if (partie.etapes[e.id]?.etat === 'aller') l.append(ligne('key-round', t('Code de secours'), t('Pour débloquer l’étape sans GPS ni QR'), () => jeu.codeSecours(e)));
-    l.append(ligne('map-pin-off', t('Cette étape est impossible'), t('Lieu fermé, QR arraché, travaux… Vous gardez la moitié des points.'), async () => {
-      if (!(await confirmer(t('L’étape sera signalée à l’organisateur et vous passerez à la suite.'), { titre: t('Étape impossible'), ok: t('Signaler et passer'), non: t('Annuler') }))) return;
+    l.append(ligne('map-pin-off', t('Cette étape est impossible'), seul ? t('Lieu fermé, QR arraché, travaux… Vous gardez la moitié des points.') : t('Lieu fermé, QR arraché, travaux…'), async () => {
+      if (!(await confirmer(seul ? t('Vous passez à la suite avec la moitié des points.') : o.direct && !jeu.discret ? t('L’organisateur est prévenu et vous passez à la suite, sans points pour cette étape. S’il est d’accord, il vous en rendra.') : t('Vous passez à la suite, sans points pour cette étape. Dites-le à l’organisateur : il peut vous en rendre.'), { titre: t('Étape impossible'), ok: seul ? t('Passer') : t('Signaler et passer'), non: t('Annuler') }))) return;
       M.terminer(P, partie, e.id, 'impossible');
       jeu.evenement('impossible');
       jeu.onglet = 'etape';

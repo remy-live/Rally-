@@ -18,7 +18,7 @@ const chiffre = (e) => (e ? { choix: 'Question', libre: 'Question', ordre: 'À r
 /* centre : où ouvrir la carte. Rend le parcours prêt à enregistrer, ou null. */
 export function proposerRallye({ centre = dernierePosition() } = {}) {
   let carte = null, L = null, repere = null, marques = [], fini = false, tour = 0;
-  const V = { depart: null, duree: 60, publicVise: 'famille', style: 'melange', graine: 1 + Math.floor(Math.random() * 9999), lieux: null, choisis: [], chemins: null, idees: [], exclus: [], secours: false, sansCarte: false };
+  const V = { depart: null, duree: 60, publicVise: 'famille', style: 'melange', graine: 1 + Math.floor(Math.random() * 9999), lieux: null, choisis: [], chemins: null, idees: [], exclus: [], secours: false, sansCarte: false, vues: new Set() };
   const promesse = dialogue({
     titre: 'Proposer un rallye', large: true, classe: 'proposer', boutons: [],
     corps: (fermer) => {
@@ -36,12 +36,12 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
       };
 
       /* ---------- 2. Le calcul ---------- */
-      async function calculer({ fixes = [] } = {}) {
+      async function calculer({ fixes = [], relire = false } = {}) {
         const moi = ++tour, { nombre, longueur: cible } = mesureDe(V.duree, V.publicVise), rayon = rayonDe(cible), etat = h('p', 'Je cherche les lieux à voir…'), dire = (x) => { etat.textContent = x; };
         panneau.replaceChildren(h('div', { class: 'proposer-attente' }, h('div', { class: 'chargement' }), etat, h('button', { type: 'button', class: 'lien', onclick: () => { tour++; reglages(); } }, 'Arrêter')));
         carte?.easeTo({ center: [V.depart.lon, V.depart.lat], zoom: Math.max(14.2, Math.min(15.5, carte.getZoom())) });
         try {
-          if (!V.lieux || V.lieux.rayon < rayon || distance(V.lieux.centre, V.depart) > 60) {
+          if (relire || !V.lieux || V.lieux.rayon < rayon || distance(V.lieux.centre, V.depart) > 60) {
             const lent = setTimeout(() => moi === tour && dire('Le service est chargé, je patiente encore un peu…'), 7000);
             const r = await autour(V.depart, rayon, carte).finally(() => clearTimeout(lent));
             if (moi !== tour || fini) return;
@@ -55,13 +55,18 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
           if (moi !== tour || fini) return;
           if (r.l.length < 3) {
             V.lieux = null;
+            // Le service en panne n'est pas la faute du lieu : on le dit, et on propose de recommencer
+            if (V.secours) return void panneau.replaceChildren(h('p', { class: 'note' }, icone('wifi-off', 20), 'Le service qui connaît les lieux ne répond pas pour l’instant. Il est souvent débordé quelques minutes, puis il revient.'), h('div', { class: 'rang' }, bouton('Réessayer', { icone: 'refresh-cw', onclick: () => calculer({ relire: true }) }), bouton('Changer', { classe: 'secondaire', onclick: reglages })));
             panneau.replaceChildren(h('p', { class: 'note' }, icone('map-pin-off', 20), r.l.length ? 'Trop peu de lieux connus autour de ce point pour en faire un rallye.' : 'Aucun lieu connu autour de ce point.'), h('p', { class: 'aide' }, 'Partez plutôt du centre d’un bourg, ou choisissez une durée plus longue. Dans un endroit isolé, le mieux reste « Sur le terrain » : marchez, photographiez, et chaque photo devient une étape.'), bouton('Changer', { icone: 'chevron-left', classe: 'secondaire', onclick: reglages }));
             return;
           }
           // Les rues sont plus tordues, ou plus droites, que prévu : on recommence une fois avec le vrai détour
           const droit = longueur([V.depart, ...r.l, V.depart]), detour = r.m / Math.max(1, droit), ecart = r.m / cible;
           if (r.m && !fixes.length && (ecart > 1.22 || ecart < 0.75)) { const s = await relier(choisir({ ...base, detour })); if (moi !== tour || fini) return; if (s.m && Math.abs(s.m - cible) < Math.abs(r.m - cible)) r = s; }
-          Object.assign(V, { choisis: r.l, chemins: r.c, idees: attribuer(r.l, banque, V) });
+          // Remplacer une étape ne touche pas aux questions des autres ; « Un autre » évite celles qu'on vient de voir
+          const tenues = new Map(fixes.length ? V.choisis.map((x, i) => [x.id, V.idees[i]]) : []);
+          Object.assign(V, { choisis: r.l, chemins: r.c, idees: attribuer(r.l, banque, { ...V, evites: V.vues, tenues }) });
+          V.idees.forEach((i) => [i.aller, i.jouer].forEach((e) => e && V.vues.add(e.q)));
           resultat(nombre);
         } catch (e) {
           console.error(e);
@@ -78,8 +83,8 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
         const garder = bouton('Garder ce parcours', { icone: 'check', classe: 'grand', onclick: async () => { garder.disabled = true; garder.lastChild.textContent = 'Je prépare les étapes…'; try { fermer(await fabriquer()); } catch (e) { console.error(e); garder.disabled = false; garder.lastChild.textContent = 'Garder ce parcours'; message('Ça n’a pas marché. Réessayez.', { type: 'erreur' }); } } });
         panneau.replaceChildren(...[
           h('p', { class: 'proposer-total' }, h('b', `${V.choisis.length} étapes`), h('span', distanceTexte(m)), h('span', `environ ${dureeTexte(Math.round(minutes / 5) * 300000).replace(/ 00$/, '')}`)),
-          V.choisis.length < voulu && h('p', { class: 'aide' }, 'Il n’y a pas plus de lieux connus par ici. Vous pourrez en ajouter sur place.'),
-          V.secours && h('p', { class: 'aide' }, 'L’annuaire détaillé des lieux ne répond pas : je me suis servi de la carte et de Wikipédia. Il y en a peut-être d’autres, plus discrets.'),
+          V.choisis.length < voulu && !V.secours && h('p', { class: 'aide' }, 'Il n’y a pas plus de lieux connus par ici. Vous pourrez en ajouter sur place.'),
+          V.secours && h('p', { class: 'aide' }, 'L’annuaire détaillé des lieux ne répond pas : je me suis servi de la carte et de Wikipédia. Il en manque sûrement. ', h('button', { type: 'button', class: 'lien', onclick: () => { V.exclus = []; calculer({ relire: true }); } }, 'Réessayer')),
           !V.chemins && h('p', { class: 'aide' }, 'Le service d’itinéraires ne répond pas : la distance est estimée, et il n’y aura pas de tracé.'),
           h('ol', { class: 'proposer-liste' }, V.choisis.map((x, i) => { const j = V.idees[i]?.jouer; return h('li', h('span', { class: 'proposer-signe', 'aria-hidden': 'true' }, GENRES[x.genre].signe), h('span', h('b', x.nom || GENRES[x.genre].nom), h('small', `${chiffre(j)}${j ? ` · ${j.q}` : ''}`)), bouton('', { icone: 'refresh-cw', classe: 'rond petit discret', titre: `Remplacer ${x.nom || GENRES[x.genre].nom}`, onclick: () => changer(x) })); })),
           h('div', { class: 'proposer-pied' }, garder, h('div', { class: 'rang centre' }, bouton('Un autre', { icone: 'shuffle', classe: 'secondaire', onclick: () => { V.graine++; V.exclus = []; calculer(); } }), bouton('Réglages', { icone: 'settings', classe: 'secondaire', onclick: () => { tour++; reglages(); } })))].filter(Boolean));

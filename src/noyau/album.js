@@ -138,6 +138,8 @@ export async function fabriquerAlbum(a, { surPage } = {}) {
 
   /* ---------- Les étapes, les quêtes, les photos ---------- */
   for (const s of a.sections) {
+    // Un texte déjà écrit sous une photo n'est pas répété à côté
+    const sous = new Set((s.photos || []).map((p) => p.legende).filter(Boolean));
     // Neuf photos au plus par bloc : au-delà, on continue dans un bloc suivant
     const lots = [];
     for (let i = 0; i < Math.max(1, s.photos?.length || 0); i += 6) lots.push((s.photos || []).slice(i, i + 6));
@@ -145,7 +147,7 @@ export async function fabriquerAlbum(a, { surPage } = {}) {
       const ims = (await Promise.all(lot.map((p) => image(p.url)))).map((im, i) => im && { im, ...lot[i] }).filter(Boolean), D = disposer(ims.map((x) => x.im.naturalWidth / x.im.naturalHeight), LARGE, { haut: ims.length === 1 ? 520 : ims.length > 4 ? 380 : 400 }), legendes = ims.some((x) => x.legende) ? 44 : 0, rangees = new Set(D.cases.map((c) => c.y)).size;
       if (!cv) ouvrir();
       g.font = `400 32px ${B}`;
-      const textes = k ? [] : (s.textes || []).map((x) => ({ ...x, l: couperLignes(g, x.texte, LARGE - 60, 8) })), corps = k || !s.texte ? [] : couperLignes(g, s.texte, LARGE, 9);
+      const textes = k ? [] : (s.textes || []).filter((x) => !sous.has(x.texte)).map((x) => ({ ...x, l: couperLignes(g, x.texte, LARGE - 60, 8) })), corps = k || !s.texte ? [] : couperLignes(g, s.texte, LARGE, 9);
       g.font = `700 52px ${T}`;
       const titres = k ? [] : couperLignes(g, s.titre || '', LARGE - (s.numero ? 86 : 0), 2), hTitre = titres.length ? titres.length * 56 + 26 : 0;
       const hPhotos = ims.length ? D.h + legendes * rangees + 26 : 0, hTextes = textes.reduce((n, x) => n + x.l.length * 42 + (x.qui ? 40 : 0) + 30, 0), hCorps = corps.length ? corps.length * 42 + 16 : 0;

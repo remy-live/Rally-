@@ -26,12 +26,27 @@ export function fautes(a, b, max = 3) {
   return d[a.length][b.length];
 }
 
-const MOTS_NOMBRES = 'zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize'.split(' ');
+const UNITES = 'zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize'.split(' '), DIZAINES = { 20: 'vingt', 30: 'trente', 40: 'quarante', 50: 'cinquante', 60: 'soixante' };
+/* 48 → « quarante huit », sans « et » ni pluriel : on compare des mots remis dans la même forme */
+function enMots(n) {
+  if (n >= 100) return [n >= 200 ? UNITES[Math.floor(n / 100)] : '', 'cent', n % 100 ? enMots(n % 100) : ''].filter(Boolean).join(' ');
+  if (n >= 80) return n === 80 ? 'quatre vingt' : `quatre vingt ${enMots(n - 80)}`;
+  if (n >= 60) return n === 60 ? 'soixante' : `soixante ${enMots(n - 60)}`;
+  if (n >= 20) return [DIZAINES[Math.floor(n / 10) * 10], n % 10 ? UNITES[n % 10] : ''].filter(Boolean).join(' ');
+  return UNITES[n] || `dix ${UNITES[n - 10]}`;
+}
+let EN_LETTRES = null;
+/* « quatre-vingt-dix » → 90, « cent vingt et un » → 121, sinon null */
+export function nombreEnLettres(t) {
+  EN_LETTRES ||= new Map([...Array.from({ length: 1000 }, (_, n) => [enMots(n), n]), ['mille', 1000], ...[7, 8, 9].flatMap((d) => Array.from({ length: 10 }, (_, u) => [[{ 7: 'septante', 8: 'huitante', 9: 'nonante' }[d], u ? UNITES[u] : ''].filter(Boolean).join(' '), d * 10 + u]))]);
+  const s = normaliser(t).replace(/\bet\b/g, ' ').replace(/\b(vingt|cent)s\b/g, '$1').replace(/\bune\b/g, 'un').replace(/ +/g, ' ').trim();
+  return EN_LETTRES.has(s) ? EN_LETTRES.get(s) : null;
+}
 /* « 1 081 », « 3,50 € », « 12 m », « 1/2 », « trois » → nombre, sinon null */
 export function nombre(t) {
   const s = String(t ?? '').trim().toLowerCase().replace(/[\u00a0\u202f\s]+/g, ' ').replace(/−/g, '-');
-  const mot = MOTS_NOMBRES.indexOf(normaliser(s));
-  if (mot >= 0) return mot;
+  const mot = nombreEnLettres(s);
+  if (mot !== null) return mot;
   const f = s.match(/^(-?\d+)\s*\/\s*(\d+)$/);
   if (f && +f[2]) return +f[1] / +f[2];
   const m = s.match(/^(-?\d{1,3}(?: \d{3})+(?:[.,]\d+)?|-?\d+(?:[.,]\d+)?)\s*([a-z%€$£°²³µ/ ]{0,16})\.?$/i);
@@ -70,7 +85,7 @@ export function comparer(reponse, bonnes, { tolerance = true } = {}) {
     const nb = nombre(b), nr = nombre(r);
     if (nb !== null) {
       const ub = unite(b), ur = unite(r);
-      if (nr !== null && Math.abs(nr - nb) < 1e-9 * Math.max(1, Math.abs(nb)) && (MOTS_NOMBRES.includes(normaliser(r)) || !ub || !ur || fautes(ub, ur) <= 1)) return 'juste';
+      if (nr !== null && Math.abs(nr - nb) < 1e-9 * Math.max(1, Math.abs(nb)) && (nombreEnLettres(r) !== null || !ub || !ur || fautes(ub, ur) <= 1)) return 'juste';
       continue; // un nombre faux n'est jamais « presque » juste : on ne donne pas d'indice
     }
     const db = date(b);
