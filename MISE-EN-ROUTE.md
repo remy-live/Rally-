@@ -4,9 +4,9 @@ Les parties 1 et 2 suffisent pour créer, publier et jouer. Les parties 3 et 4 s
 
 ## 1. Mettre l'appli en ligne
 
-1. Sur GitHub, créez un dépôt **public** nommé `Rallye`, sans README, puis déposez-y ces fichiers. Claude peut s'en charger une fois le dépôt créé. À la main, passez par GitHub Desktop : le site n'accepte qu'une centaine de fichiers à la fois.
+1. L'appli est dans le dépôt public [`remy-live/Rally-`](https://github.com/remy-live/Rally-). Son nom fait partie de l'adresse de l'appli, donc de chaque lien et de chaque QR : pour en changer, faites-le avant d'imprimer le premier.
 2. Dans le dépôt : **Settings**, **Pages**. Source : « Deploy from a branch ». Branche : `main`, dossier `/ (root)`. **Save**.
-3. Une ou deux minutes plus tard, l'appli répond à `https://remy-live.github.io/Rallye/`.
+3. Une ou deux minutes plus tard, l'appli répond à `https://remy-live.github.io/Rally-/`.
 
 Sur l'iPhone, ouvrez l'Atelier dans Safari, puis **Partager**, « Sur l'écran d'accueil ». Safari peut effacer les données d'un site ouvert dans un onglet et oublié une semaine ; pas celles d'une appli posée sur l'écran d'accueil.
 
@@ -33,7 +33,7 @@ GitHub synchronise déjà vos brouillons, chiffrés. Drive les range en plus dan
 3. Dans **Google Auth Platform**, remplissez le nom de l'appli et votre adresse. Audience : **External**, puis « Publish app » pour passer en production. L'appli ne demande que l'accès aux fichiers qu'elle crée elle-même (`drive.file`), un accès que Google classe comme non sensible.
 4. Dans **Clients**, créez un client de type « Web application » :
    - origine JavaScript autorisée : `https://remy-live.github.io`
-   - URI de redirection autorisée : `https://remy-live.github.io/Rallye/atelier.html`
+   - URI de redirection autorisée : `https://remy-live.github.io/Rally-/atelier.html`
 5. Copiez l'identifiant client (il finit par `.apps.googleusercontent.com`) dans `config.js`, à la ligne `googleClient`. Cette modification peut se faire directement sur GitHub.
 
 `googleCleApi` ne sert qu'à publier depuis Drive, sans GitHub. Si vous la remplissez, limitez cette clé à l'API Drive et au site `https://remy-live.github.io/*`.
