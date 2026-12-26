@@ -67,7 +67,7 @@ function ranger(d) {
     const nom = propre(d.nomFichier || d.id).replace(/\.(jpe?g|png)$/i, '') + (mime === 'image/png' ? '.png' : '.jpg');
     const fichier = equipe.createFile(Utilities.newBlob(octets, mime, nom));
     if (d.legende) fichier.setDescription(String(d.legende).slice(0, 300));
-    index.setProperty(cle, JSON.stringify({ id: d.id, partie: texte(d.partie, 40), equipe: texte(d.equipe, 40), o: d.o === 'q' ? 'q' : 'e', ref: texte(d.ref, 40), type: texte(d.type, 12), legende: texte(d.legende, 200), date: Date.now(), fichier: fichier.getId() }));
+    index.setProperty(cle, JSON.stringify({ id: d.id, partie: texte(d.partie, 40), equipe: texte(d.equipe, 40), o: d.o === 'q' || d.o === 'l' ? d.o : 'e', ref: texte(d.ref, 40), type: texte(d.type, 12), legende: texte(d.legende, 200), date: Date.now(), fichier: fichier.getId() }));
     return repondre({ ok: true });
   } finally { verrou.releaseLock(); }
 }

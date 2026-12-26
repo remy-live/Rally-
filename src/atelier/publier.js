@@ -37,7 +37,7 @@ function securite(A) {
 /* ---------- Fabriquer le fichier des joueurs ---------- */
 async function preparerPlan(A, dire) {
   const { projet } = A;
-  if (!projet.P.etapes.some((e) => e.position) || planAJour(projet.P)) return;
+  if (!(projet.P.etapes.some((e) => e.position) || projet.P.trace?.montrer) || planAJour(projet.P)) return;
   dire('Photo du plan…');
   try {
     const p = await photographierPlan(projet);

@@ -54,6 +54,7 @@ Après une modification du script : « Gérer les déploiements », crayon, « N
 L'appli a été essayée sur des navigateurs d'ordinateur qui imitent un téléphone. Vérifiez ces points avec les vrais appareils, à l'aide du **lien d'essai** (dans « Partager ») : il utilise la vraie position et n'envoie rien.
 
 - [ ] La position se mesure en extérieur, et les étapes se débloquent sur place.
+- [ ] La carte suit la marche, le chemin parcouru se dessine, et le tracé suit bien les vrais passages.
 - [ ] La photo se prend depuis la page, sur iPhone et sur Android.
 - [ ] Le lien s'ouvre depuis WhatsApp et Messages, et le QR depuis l'appareil photo.
 - [ ] Une photo prise sur un téléphone arrive au tableau de bord.

@@ -60,6 +60,6 @@ export function guider({ cible, titre, fleche = true }) {
     d.addEventListener('cancel', (e) => { e.preventDefault(); finir(false); });
     document.body.append(d);
     d.showModal();
-    if (enSimulation()) dispatchEvent(new CustomEvent('rallye-guide', { detail: d }));
+    if (enSimulation()) d.dispatchEvent(new CustomEvent('rallye-guide', { bubbles: true }));
   });
 }

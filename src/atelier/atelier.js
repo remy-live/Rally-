@@ -16,8 +16,9 @@ import { ouvrirProjet, creerProjet, supprimerProjet, dupliquerProjet, menageMedi
 import { MODELES, fabriquerModele } from './modeles.js';
 import { ficheEtape } from './fiche.js';
 import { rubriqueQuetes, rubriqueFin, rubriqueReglages } from './rubriques.js';
+import { rubriqueStyle } from './style.js';
 import { carteEditeur, choisirPoint } from './carte.js';
-import { modeTerrain, trier } from './terrain.js';
+import { modeTerrain, trier, garderTrace } from './terrain.js';
 import { ouvrirBanque, rangerEtape } from './banque.js';
 import { importerFichierRallye, adopter, placerQuiz, collerDansRallye, ouvrirQuizDansRallye } from './importer.js';
 import { importerFichier, choisirFichiers, vignette } from './medias.js';
@@ -101,7 +102,7 @@ async function recevoirCopie(f) {
 }
 
 /* ---------- L'éditeur ---------- */
-const RUBRIQUES = [['etapes', 'flag', 'Étapes'], ['carte', 'map', 'Carte'], ['quetes', 'sparkles', 'Quêtes'], ['fin', 'trophy', 'Fin'], ['reglages', 'settings', 'Réglages']];
+const RUBRIQUES = [['etapes', 'flag', 'Étapes'], ['carte', 'map', 'Carte'], ['quetes', 'sparkles', 'Quêtes'], ['fin', 'trophy', 'Fin'], ['style', 'palette', 'Style'], ['reglages', 'settings', 'Réglages']];
 const large = matchMedia('(min-width: 1000px)');
 async function ouvrirEditeur(id) {
   const projet = await ouvrirProjet(id);
@@ -114,6 +115,7 @@ async function ouvrirEditeur(id) {
     banque: (e) => ouvrirBanque(A, e), rangerDansBanque: rangerEtape,
     deplacer(eid, p) { projet.changer(() => { const e = projet.etape(eid); e.position = { lat: p.lat, lon: p.lon, rayon: e.position?.rayon || 25 }; }); dessiner(); message('Étape déplacée.', { type: 'succes', duree: 1800 }); },
     placer: (depart, titre) => choisirPoint({ depart, titre, centre: projet.P.etapes.map((e) => e.position).filter(Boolean).pop() || projet.P.options.rendezVous?.position || dernierePosition(), autres: projet.P.etapes.map((e, i) => e.position && { ...e.position, n: i + 1 }).filter(Boolean) }),
+    terrain: () => terrain(),
     async positionDePhoto() { /* la position d'une photo importée est posée par accepterDepot et depuisPhotos */ },
   };
   const moi = A, corps = h('div', { class: 'editeur' }), nav = h('nav', { class: 'rubriques', 'aria-label': 'Rubriques' }), liste = h('section', { class: 'volet volet-liste', 'aria-label': 'Étapes' }), fiche = h('section', { class: 'volet volet-fiche' }), zoneCarte = h('section', { class: 'volet volet-carte', 'aria-label': 'Carte' });
@@ -176,7 +178,7 @@ async function ouvrirEditeur(id) {
       { icone: 'file-up', texte: 'Depuis un quiz', aide: 'Un quiz exporté, en .json ou .zip', faire: () => ouvrirQuizDansRallye(A) },
     ]);
   }
-  async function terrain() { const ids = await modeTerrain(A); if (!ids.length) return; dessiner(); await trier(A, ids); dessiner(); }
+  async function terrain() { const { ids, points } = await modeTerrain(A); if (ids.length) { dessiner(); await trier(A, ids); } if (points.length) await garderTrace(A, points); dessiner(); }
   /* Chaque photo devient une étape, dans l'ordre où elles ont été prises */
   async function depuisPhotos(fichiers, { apres = null } = {}) {
     if (!fichiers.length) return;
@@ -256,6 +258,7 @@ async function ouvrirEditeur(id) {
     fiche.replaceChildren();
     if (v.section === 'quetes') fiche.append(rubriqueQuetes(A));
     else if (v.section === 'fin') fiche.append(rubriqueFin(A));
+    else if (v.section === 'style') fiche.append(rubriqueStyle(A));
     else if (v.section === 'reglages') fiche.append(rubriqueReglages(A));
     else if (v.section === 'etapes' && v.etape) fiche.append(h('button', { type: 'button', class: 'lien retour-liste', onclick: () => { v.etape = null; dessiner(); scrollTo(0, 0); } }, icone('chevron-left', 18), 'Toutes les étapes'), ficheEtape(A, v.etape));
     else if (v.section === 'etapes') fiche.append(h('div', { class: 'vide' }, icone('flag', 44), h('h2', projet.P.etapes.length ? 'Choisissez une étape' : 'Par où commencer ?'), h('p', 'Touchez la carte à droite, cherchez un lieu, ou glissez des photos dans la liste de gauche.')));

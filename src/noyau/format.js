@@ -1,6 +1,8 @@
 /* Le format d'un parcours : valeurs de départ, réglages « Fête / Classe / Balade », nettoyage de ce qui vient d'ailleurs. */
 import { identifiant } from './dom.js';
 import { motAuHasard, codeAuHasard } from './texte.js';
+import { nettoyerTrace, traceJoueurs } from './trace.js';
+import { POLICES } from '../../donnees/themes.js';
 
 export const VERSION = 1;
 
@@ -39,14 +41,21 @@ export const SECURITE = {
   acces: 'J’ai vérifié si une poussette ou un fauteuil peut passer',
 };
 
+/* ---------- L'habillage : les retouches de l'organisateur sur une ambiance ---------- */
+const habillageVide = () => ({ accent: '', vif: '', police: '', fond: null, voile: 82, logo: null, symbole: '' });
+function nettoyerHabillage(x) {
+  const o = objet(x), couleur = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : ''), media = (m) => (/^[\w-]{1,40}$/.test(m || '') ? m : null);
+  return { accent: couleur(o.accent), vif: couleur(o.vif), police: POLICES[o.police] ? o.police : '', fond: media(o.fond), voile: num(o.voile, 82, 55, 95), logo: media(o.logo), symbole: [...txt(o.symbole, 16)].slice(0, 8).join('') };
+}
+
 /* ---------- Valeurs de départ ---------- */
 export function nouveauParcours(reglage = 'fete') {
   const r = REGLAGES[reglage] || REGLAGES.fete;
   return {
     format: 'rallye', version: VERSION, id: identifiant(10), titre: '', sousTitre: '', intro: '', auteur: '', image: null,
-    reglage: REGLAGES[reglage] ? reglage : 'fete', theme: 'balise', langue: 'fr', cree: Date.now(), modifie: Date.now(),
+    reglage: REGLAGES[reglage] ? reglage : 'fete', theme: 'balise', habillage: habillageVide(), langue: 'fr', cree: Date.now(), modifie: Date.now(),
     options: { ...structuredClone(OPTIONS), ...structuredClone(r.options), codeOrga: codeAuHasard(4) },
-    securite: {}, etapes: [], corbeille: [], quetes: [], personnages: [], musiques: {}, medias: {}, plan: null, traductions: {},
+    securite: {}, etapes: [], corbeille: [], quetes: [], personnages: [], musiques: {}, medias: {}, plan: null, trace: null, traductions: {},
     fin: { blocs: blocsFin(reglage), enigme: null },
     fiche: { public: false, lieu: '', duree: '', distance: '', difficulte: 'Facile', age: '', poussette: false, controle: '', resume: '' },
     publication: null,
@@ -54,8 +63,8 @@ export function nouveauParcours(reglage = 'fete') {
 }
 function blocsFin(reglage) {
   const b = [{ type: 'score' }, { type: 'texte', titre: 'Bravo !', texte: '' }];
-  if (reglage === 'fete') b.push({ type: 'souvenir' });
-  if (reglage === 'balade') b.push({ type: 'explications' }, { type: 'souvenir' }, { type: 'defi' });
+  if (reglage === 'fete') b.push({ type: 'promenade' }, { type: 'souvenir' });
+  if (reglage === 'balade') b.push({ type: 'promenade' }, { type: 'explications' }, { type: 'souvenir' }, { type: 'defi' });
   if (reglage === 'classe') b.push({ type: 'explications' });
   return b.map((x) => ({ id: identifiant(6), ...x }));
 }
@@ -110,13 +119,13 @@ export function nettoyer(brut) {
   const d = nouveauParcours(x.reglage);
   const P = {
     ...d, ...x, format: 'rallye', version: VERSION, id: ident(x.id, 10), titre: txt(x.titre, 120), sousTitre: txt(x.sousTitre, 160), intro: txt(x.intro), auteur: txt(x.auteur, 80),
-    reglage: REGLAGES[x.reglage] ? x.reglage : 'fete', theme: x.theme && typeof x.theme === 'object' ? x.theme : txt(x.theme, 40) || 'balise', langue: un(x.langue, ['fr', 'en'], 'fr'),
+    reglage: REGLAGES[x.reglage] ? x.reglage : 'fete', theme: x.theme && typeof x.theme === 'object' ? x.theme : txt(x.theme, 40) || 'balise', habillage: nettoyerHabillage(x.habillage), langue: un(x.langue, ['fr', 'en'], 'fr'),
     cree: num(x.cree, Date.now()), modifie: num(x.modifie, Date.now()),
     options: { ...d.options, ...objet(x.options), deblocage: { ...d.options.deblocage, ...objet(objet(x.options).deblocage) } },
     securite: objet(x.securite), personnages: liste(x.personnages).map((p) => ({ id: ident(p.id), nom: txt(p.nom, 40), emoji: txt(p.emoji, 8) || '🧙', image: p.image || null })),
     musiques: objet(x.musiques), medias: objet(x.medias), traductions: objet(x.traductions), fiche: { ...d.fiche, ...objet(x.fiche) },
     plan: x.plan && x.plan.media && [x.plan.ouest, x.plan.est, x.plan.nord, x.plan.sud].every(Number.isFinite) ? x.plan : null,
-    publication: x.publication && typeof x.publication === 'object' ? x.publication : null,
+    trace: nettoyerTrace(x.trace), publication: x.publication && typeof x.publication === 'object' ? x.publication : null,
   };
   P.etapes = liste(x.etapes).map((e) => nettoyerEtape(e, null));
   const vus = new Set();
@@ -141,7 +150,7 @@ export function mediasUtiles(P) {
     if (typeof o === 'string') { if (P.medias[o]) s.add(o); } else if (Array.isArray(o)) o.forEach(voir);
     else if (o && typeof o === 'object') Object.values(o).forEach(voir);
   };
-  voir([P.image, P.etapes, P.quetes, P.fin, P.personnages, P.musiques, P.plan]);
+  voir([P.image, P.etapes, P.quetes, P.fin, P.personnages, P.musiques, P.plan, P.habillage]);
   return [...s];
 }
 
@@ -153,6 +162,7 @@ export function versionJoueurs(P) {
   delete V.retire;
   delete V.securite;
   V.etapes.forEach((e) => { delete e.note; delete e.noteVoix; });
+  V.trace = traceJoueurs(V.trace);
   const utiles = new Set(mediasUtiles(V));
   V.medias = Object.fromEntries(Object.entries(V.medias).filter(([id]) => utiles.has(id)));
   return V;

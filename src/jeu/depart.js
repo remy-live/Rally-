@@ -11,6 +11,11 @@ const NOMS_EN = ['The Foxes', 'The Owls', 'The Compasses', 'The Gazelles', 'The 
 const NOMS = ['Les Renards', 'Les Hiboux', 'Les Boussoles', 'Les Gazelles', 'Les Pirates', 'Les Écureuils', 'Les Corsaires', 'Les Lynx', 'Les Explorateurs', 'Les Pieds nus', 'Les Éclaireurs', 'Les Castors'];
 const hasard = (l) => l[Math.floor(Math.random() * l.length)];
 
+/* Le logo de l'organisateur, ou la balise de Rallye */
+export function emblemeDe(jeu, taille) {
+  const u = jeu.media(jeu.P.habillage?.logo);
+  return u ? h('img', { class: 'logo embleme', src: u, alt: '', style: { height: `${taille}px` } }) : logo(taille);
+}
 export function ecranDepart(jeu, zone, { frag, lancer }) {
   const { P } = jeu, o = P.options, n = etapesPrincipales(P).length, image = jeu.media(P.image) || null, defi = /^(\d+)~(.*)$/.exec(frag.b || '');
   const infos = [[`flag`, tn(n, '{n} étape', '{n} étapes')], (P.fiche.duree || REGLAGES[P.reglage].duree !== 'libre') && ['clock', P.fiche.duree || t(REGLAGES[P.reglage].duree)], P.fiche.distance && ['footprints', P.fiche.distance], P.quetes.length && ['sparkles', tn(P.quetes.length, '{n} quête', '{n} quêtes')], P.fiche.difficulte && P.fiche.public && ['star', t(P.fiche.difficulte)], P.fiche.age && ['user', P.fiche.age]].filter(Boolean);
@@ -24,7 +29,7 @@ export function ecranDepart(jeu, zone, { frag, lancer }) {
   const membres = h('input', { class: 'champ', type: 'number', inputmode: 'numeric', min: 1, max: 8, value: 4, 'aria-label': t('Nombre de joueurs') });
 
   const envoi = o.photos === 'organisateur';
-  const infosVie = [envoi ? t('Les photos prises pour les épreuves sont envoyées à l’organisateur{o}.', { o: o.organisateur ? ` (${o.organisateur})` : '' }) : t('Vos photos restent dans ce téléphone.'), P.etapes.some((e) => e.position) && t('Votre position n’est utilisée que par ce téléphone, et n’est envoyée à personne.'), o.direct && equipes && t('L’organisateur voit le nom de l’équipe, ses points et l’étape en cours.')].filter(Boolean);
+  const infosVie = [envoi ? t('Les photos prises pour les épreuves sont envoyées à l’organisateur{o}.', { o: o.organisateur ? ` (${o.organisateur})` : '' }) : t('Vos photos restent dans ce téléphone.'), P.etapes.some((e) => e.position) && t('Votre position et le chemin parcouru restent dans ce téléphone, et ne sont envoyés à personne.'), o.direct && equipes && t('L’organisateur voit le nom de l’équipe, ses points et l’étape en cours.')].filter(Boolean);
 
   const go = bouton(t('Lancer le rallye'), { icone: 'flag', classe: 'grand', onclick: () => {
     if (parNumero && equipes && o.nbEquipes > 1 && !choix.numeroChoisi) { message(t('Choisissez le numéro de votre équipe.'), { type: 'erreur' }); numeros.scrollIntoView({ block: 'center' }); return; }
@@ -33,7 +38,7 @@ export function ecranDepart(jeu, zone, { frag, lancer }) {
   } });
 
   zone.append(
-    h('div', { class: ['couverture', !image && 'sans'] }, image && h('img', { src: image, alt: '' }), logo(64)),
+    h('div', { class: ['couverture', !image && 'sans'] }, image && h('img', { src: image, alt: '' }), emblemeDe(jeu, 64)),
     h('div', { class: 'depart' },
       h('h1', { class: 'titre-rallye' }, P.titre || t('Rallye sans titre')), P.sousTitre && h('p', { class: 'sous-titre' }, P.sousTitre),
       h('ul', { class: 'infos' }, infos.map(([i, x]) => h('li', icone(i, 18), x))),

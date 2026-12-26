@@ -4,7 +4,7 @@ import { t, tn, dp, choisirLangue, langueActive, traduire } from '../noyau/langu
 import { local, effacer, photosDe, proteger, enMemoire } from '../noyau/stockage.js';
 import { lireFragment, navigateurIntegre, estIphone, racine } from '../noyau/liens.js';
 import { debloquer, jingle, estMuet, regler, surMuet, ambiance, arreterTous, taire, vibrer } from '../noyau/sons.js';
-import { appliquerTheme } from '../noyau/theme.js';
+import { appliquerTheme, habiller } from '../noyau/theme.js';
 import { logo, pince } from '../noyau/dessins.js';
 import { distance } from '../noyau/position.js';
 import { scanner, preparerLecteur } from '../noyau/qr.js';
@@ -15,12 +15,15 @@ import { quand, nbFr } from '../noyau/texte.js';
 import { chargerEpreuve } from '../epreuves/catalogue.js';
 import { chargerQuete } from '../quetes/catalogue.js';
 import { charger, chercherMiseAJour, menage } from './chargement.js';
-import { ecranDepart } from './depart.js';
+import { ecranDepart, emblemeDe } from './depart.js';
 import { ecranEtape } from './etape.js';
 import { ecranFin, ecranFinale } from './fin.js';
 import { ongletPlan } from './plan.js';
 import { ongletQuetes, ongletSac, ongletAide } from './onglets.js';
 import { albumDe } from './photos.js';
+import { gpsDe } from './gps.js';
+import { aDesLieux } from './ecran-carte.js';
+import { lancerSimulation, photoSansCamera } from './simulateur.js';
 import * as M from './partie.js';
 import config from '../../config.js';
 
@@ -155,12 +158,13 @@ function preparer({ P, medias, source }) {
       local.ecrire(cleLocale, null);
       demarrer();
     },
-    fermer() { jeu.garder.vite(); seTaire(); jeu.lampe?.(); clearInterval(jeu.horloge); if (mene()) local.ecrire(`onglet.${cleLocale}`, null); },
+    fermer() { nettoyerPage?.(); nettoyerPage = null; jeu.carte?.fermer(); jeu.gps?.fermer(); jeu.garder.vite(); seTaire(); jeu.lampe?.(); clearInterval(jeu.horloge); if (mene()) local.ecrire(`onglet.${cleLocale}`, null); },
   };
   jeu.garder = differer(() => jeu?.sauver(), 150);
   if (!document.hidden) mener();
-  if ((essai && !source.v) || source.demo) jeu.simu = import('./simulateur.js').then((m) => { m.lancerSimulation(jeu); jeu.photoSimulee = m.photoSansCamera; return m; });
-  appliquerTheme(P.theme);
+  jeu.dehors = aDesLieux(jeu.P);
+  if ((essai && !source.v) || source.demo) { jeu.simu = true; lancerSimulation(jeu); jeu.photoSimulee = photoSansCamera; }
+  habiller(P, jeu.media);
   document.title = P.titre || config.nom;
   if (jeu.partie && jeu.partie.version !== (P.version_publiee || 0)) { M.mettreAJour(jeu.P, jeu.partie); jeu.sauver(); }
   // Ce qui servira hors réseau se charge maintenant
@@ -219,6 +223,8 @@ addEventListener('storage', (e) => { if (jeu?.partie && e.key === `rallye.onglet
 /* ---------- La partie ---------- */
 function entrer() {
   jeu.album = albumDe(jeu);
+  jeu.gps = gpsDe(jeu);
+  jeu.gps.veiller();
   jeu.lampe = garderAllume();
   menage(local.cles('partie.').map((c) => local.lire(c)?.source?.p).filter(Boolean));
   if (jeu.partie.fin) jeu.onglet = 'etape';
@@ -247,7 +253,7 @@ function entete() {
   const el = $('.entete', page);
   if (!el) return;
   const { P, partie } = jeu, b = M.bilan(P, partie);
-  el.replaceChildren(h('div', { class: 'entete-ligne' }, h('span', { class: 'entete-equipe', style: partie.equipe.nom ? { '--equipe': M.COULEURS_EQUIPE[partie.equipe.couleur]?.[0] } : null }, partie.equipe.nom ? h('i') : logo(24), h('b', partie.equipe.nom || P.titre)), P.options.points ? h('span', { class: 'entete-points' }, h('b', b.total), tn(b.total, 'point', 'points')) : '',
+  el.replaceChildren(h('div', { class: 'entete-ligne' }, h('span', { class: 'entete-equipe', style: partie.equipe.nom ? { '--equipe': M.COULEURS_EQUIPE[partie.equipe.couleur]?.[0] } : null }, partie.equipe.nom ? h('i') : emblemeDe(jeu, 24), h('b', partie.equipe.nom || P.titre)), P.options.points ? h('span', { class: 'entete-points' }, h('b', b.total), tn(b.total, 'point', 'points')) : '',
     h('button', { type: 'button', class: 'btn rond discret petit', 'aria-label': estMuet() ? t('Remettre le son') : t('Couper le son'), 'aria-pressed': String(estMuet()), onclick: () => { regler(!estMuet()); entete(); } }, icone(estMuet() ? 'volume-x' : 'volume-2', 22))),
   h('div', { class: ['carton', partie.ordre.length > 12 && 'serre'], style: { '--cols': colonnes(partie.ordre.length) }, role: 'img', 'aria-label': t('{n} étapes validées sur {total}', { n: b.faites, total: partie.ordre.length }) }, partie.ordre.map((id, i) => { const s = partie.etapes[id]?.etat; return h('span', { class: ['case-carton', s === 'faite' && 'fait', (s === 'passee' || s === 'impossible') && 'passe', partie.courante === id && !jeu.finie(id) && 'ici'] }, s === 'faite' ? pince(i, 22) : h('i', i + 1)); })));
 }
@@ -259,13 +265,14 @@ function dessiner({ haut = true } = {}) {
   arreterTous();
   taire();
   scene.className = 'scene';
+  page.classList.remove('plein-carte');
   scene.replaceChildren();
   entete();
   const { P, partie, onglet } = jeu, nouvelles = M.quetesVisibles(P, partie).filter((q) => !partie.quetes[q.id]?.vue && partie.quetes[q.id]?.etat !== 'faite').length;
   $('.onglets', page).replaceChildren(...ONGLETS.filter(([o]) => o !== 'quetes' || P.quetes.length).map(([o, i, x]) => h('button', { type: 'button', class: onglet === o ? 'on' : '', 'aria-current': onglet === o ? 'page' : null, onclick: () => { jeu.quete = null; jeu.onglet = o; dessiner(); } }, icone(i, 24), h('span', t(o === 'etape' && partie.fin ? 'Bilan' : x)), o === 'quetes' && nouvelles > 0 && h('i', { class: 'puce' }, nouvelles))));
   if (onglet === 'quetes') M.quetesVisibles(P, partie).forEach((q) => { M.etatQuete(partie, q.id).vue = true; });
   let fin = null;
-  if (onglet === 'plan') ongletPlan(jeu, scene);
+  if (onglet === 'plan') fin = ongletPlan(jeu, scene);
   else if (onglet === 'quetes') fin = ongletQuetes(jeu, scene);
   else if (onglet === 'sac') ongletSac(jeu, scene);
   else if (onglet === 'aide') ongletAide(jeu, scene);
@@ -276,12 +283,14 @@ function dessiner({ haut = true } = {}) {
   if (haut) scrollTo(0, 0);
   if (onglet === 'etape' && document.activeElement !== document.body) $('h1', scene)?.focus?.({ preventScroll: true });
   heureLimite();
-  if (jeu.simu) jeu.simu.then((m) => { if (!jeu?.partie || partie.fin) return void $('.simu')?.remove(); if (!jeu.panneau) jeu.panneau = m.panneauSimulation(jeu); if (!jeu.panneau.isConnected) $('.entete', page)?.after(jeu.panneau); jeu.panneau.actualiser(); });
   // La musique du moment
   const mus = (k) => (P.musiques[k] || []).map((id) => jeu.media(id)).filter(Boolean), e = M.etapeDe(P, partie.courante), s = e && partie.etapes[e.id]?.etat;
   const moment = partie.fin ? 'fin' : s === 'epreuve' ? 'enigme' : s === 'aller' ? 'marche' : 'bonne';
   ambiance(moment, mus(moment).length ? mus(moment) : moment === 'bonne' ? mus('marche') : []);
 }
+
+/* En répétition, le guide occupe tout l'écran : les flèches l'accompagnent */
+addEventListener('rallye-guide', (e) => { if (!jeu?.carte) return; e.target.classList.add('simulee'); $('.plein-pied', e.target)?.prepend(jeu.carte.croix()); });
 
 /* ---------- Ce qui arrive pendant la partie ---------- */
 function arriverA(id, methode) {
@@ -329,6 +338,7 @@ function terminer(direct) {
   if (!direct && M.enigmeFinale(P) && !partie.finale?.fait) { partie.finale ||= { erreurs: 0, donnees: {} }; jeu.sauver(); return dessiner(); }
   partie.fin = Date.now();
   jeu.vientDeFinir = true;
+  jeu.gps.veiller();
   jeu.sauver();
   evenement('fin');
   dessiner();
@@ -451,6 +461,9 @@ async function verifierVersion() {
   jeu.brut = r.P;
   jeu.P = traduire(r.P, langueActive());
   Object.assign(jeu.medias, r.medias);
+  jeu.carte?.fermer();
+  jeu.carte = null;
+  jeu.dehors = aDesLieux(jeu.P);
   M.mettreAJour(jeu.P, jeu.partie);
   jeu.album = albumDe(jeu);
   if (!jeu.partie.courante) M.commencer(jeu.P, jeu.partie);

@@ -13,6 +13,7 @@ import { agrandir } from '../noyau/zoom.js';
 import { imageSouvenir } from './souvenir.js';
 import { boutonLire, boutonSon } from './medias.js';
 import { photoDe, solutionDe } from './etape.js';
+import { blocPromenade } from './promenade.js';
 import * as M from './partie.js';
 
 /* ---------- L'énigme finale ---------- */
@@ -63,10 +64,11 @@ export function ecranFin(jeu, zone) {
       solutionDe(P, e).then((r) => { if (r) rep.append(h('b', t('Réponse'), dp()), r); else rep.remove(); });
       return h('details', { class: 'fin-etape' }, h('summary', repere(jeu.rang(id) || '★', 34, s?.etat === 'faite' ? 'plein' : ''), h('span', e.nom || t('Étape')), P.options.points && h('i', `+${s?.points || 0}`)), h('div', photoDe(jeu, e, { entiere: true }), e.question && texteRiche(e.question), rep, texteRiche(e.explication)));
     })),
+    promenade: (x) => blocPromenade(jeu, x, b),
     souvenir: (x) => {
       const cadre = h('div', { class: 'souvenir' }, h('div', { class: 'chargement' }));
       let fichier = null;
-      premierePhoto(jeu).then((photo) => imageSouvenir({ titre: P.titre, sousTitre: P.sousTitre, equipe: partie.equipe.nom, couleur: partie.equipe.couleur, points: b.total, max: b.max, montrerPoints: P.options.points, rang: t(rang), etapes: partie.ordre.map((id) => partie.etapes[id]?.etat), photo, date: new Date(partie.fin || Date.now()).toLocaleDateString(langueActive() === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) })).then((blob) => {
+      premierePhoto(jeu).then((photo) => imageSouvenir({ titre: P.titre, sousTitre: P.sousTitre, equipe: partie.equipe.nom, couleur: partie.equipe.couleur, points: b.total, max: b.max, montrerPoints: P.options.points, rang: t(rang), etapes: partie.ordre.map((id) => partie.etapes[id]?.etat), photo, logo: jeu.media(P.habillage?.logo), date: new Date(partie.fin || Date.now()).toLocaleDateString(langueActive() === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) })).then((blob) => {
         fichier = new File([blob], `${nomFichier(P.titre)}.jpg`, { type: 'image/jpeg' });
         cadre.replaceChildren(h('img', { src: URL.createObjectURL(blob), alt: t('Image souvenir') }));
       }).catch((e) => { console.error(e); cadre.replaceChildren(h('p', { class: 'aide' }, t('L’image n’a pas pu être fabriquée.'))); });

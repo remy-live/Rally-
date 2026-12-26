@@ -222,7 +222,7 @@ async function scannerResultat() {
 }
 
 /* Les preuves groupées par épreuve : { o, ref, titre, vote, l: [{ i, texte, photos: [id], points… }] } */
-export function nomRef(P, o, ref) { if (o === 'q') { const q = P.quetes.find((x) => x.id === ref); return q ? q.nom || QUETES[q.type]?.nom : 'Énigme finale'; } const k = P.etapes.findIndex((x) => x.id === ref); return k >= 0 ? `${k + 1}. ${P.etapes[k].nom || 'Étape'}` : 'Étape supprimée'; }
+export function nomRef(P, o, ref) { if (o === 'l') return 'Photos libres'; if (o === 'q') { const q = P.quetes.find((x) => x.id === ref); return q ? q.nom || QUETES[q.type]?.nom : 'Énigme finale'; } const k = P.etapes.findIndex((x) => x.id === ref); return k >= 0 ? `${k + 1}. ${P.etapes[k].nom || 'Étape'}` : 'Étape supprimée'; }
 function preuvesDe() {
   const g = new Map(), ajouter = (o, ref) => { const k = `${o}.${ref}`; if (!g.has(k)) g.set(k, { cle: k, o, ref, titre: nomRef(T.P, o, ref), l: new Map() }); return g.get(k); };
   for (const x of Object.values(T.D.preuves)) { const G = ajouter(x.o, x.ref); G.validation = x.v; G.type = x.ty; G.l.set(x.i, { i: x.i, n: x.n, c: x.c, texte: x.x, rebus: !!x.rb, attendues: x.ph || [], photos: [] }); }
@@ -233,7 +233,7 @@ function preuvesDe() {
     if (!y.attendues.length || y.attendues.includes(id)) y.photos.push(id);
     G.l.set(p.i, y);
   }
-  const ordre = (x) => (x.o === 'e' ? T.P.etapes.findIndex((e) => e.id === x.ref) : 100 + T.P.quetes.findIndex((q) => q.id === x.ref));
+  const ordre = (x) => (x.o === 'l' ? 1000 : x.o === 'e' ? T.P.etapes.findIndex((e) => e.id === x.ref) : 100 + T.P.quetes.findIndex((q) => q.id === x.ref));
   return [...g.values()].map((x) => ({ ...x, l: [...x.l.values()].filter((y) => !T.D.equipes[y.i]?.retiree) })).filter((x) => x.l.length).sort((a, b) => ordre(a) - ordre(b));
 }
 /* Les photos sont dans le Drive, mais il faut le mot de passe de lecture pour les voir ici */

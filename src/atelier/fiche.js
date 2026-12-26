@@ -63,7 +63,7 @@ function lieu(A, id, e, o) {
       zpos.replaceChildren(...[h('span', { class: 'etiquette' }, 'Position'), h('div', { class: 'rang' }, p ? h('span', { class: `pastille ${p.precision > 25 ? 'ko' : 'ok'}` }, icone('map-pin', 16), p.precision != null ? `à ${Math.round(p.precision)} m près` : 'placée') : h('span', { class: 'pastille' }, icone('map-pin-off', 16), 'pas placée'),
         bouton(p ? 'Déplacer' : 'Placer sur la carte', { icone: 'map-pin-plus', classe: 'secondaire petit', onclick: async () => { const r = await A.placer(p, e().nom || 'Cette étape'); if (r) { projet.changer(() => { e().position = { lat: r.lat, lon: r.lon, rayon: p?.rayon || 25 }; }); position(); maj(); } } }), sur, p && bouton('', { icone: 'x', classe: 'rond petit discret', titre: 'Retirer la position', onclick: () => { projet.changer(() => { e().position = null; }); position(); maj(); } })), etat,
       p && outils(projet, () => e().position || {}, { groupe: `${id}.pos` }).nombre('Arrivé à moins de', 'rayon', { min: 8, max: 300, unite: 'm', aide: 'La précision du téléphone s’ajoute toute seule. 25 m convient presque partout.', pas: 5 }),
-      p && o.choix('Pour s’y rendre, les joueurs voient', 'guidage', [['fleche', 'Flèche et distance'], ['distance', 'La distance'], ['aucun', 'Rien']])].filter(Boolean));
+      p && o.choix('Pour s’y rendre, les joueurs voient', 'guidage', [['fleche', 'Le lieu sur la carte'], ['distance', 'La distance seule'], ['aucun', 'Rien']])].filter(Boolean));
     };
     position();
 

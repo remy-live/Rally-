@@ -43,13 +43,14 @@ const couvrir = (g, im, x, y, l, h) => { const k = Math.max(l / im.naturalWidth,
 
 /* infos : { titre, sousTitre, equipe, couleur, points, max, montrerPoints, rang, etapes: [état…], photo, date } */
 export async function imageSouvenir(i) {
-  const L = 1080, H = 1350, cv = toile(L, H), g = cv.getContext('2d'), T = '"Barlow Condensed", "Arial Narrow", sans-serif', B = 'Barlow, system-ui, sans-serif';
-  await Promise.all([document.fonts?.load(`700 60px "Barlow Condensed"`), document.fonts?.load('600 30px Barlow')]).catch(() => {});
+  const L = 1080, H = 1350, cv = toile(L, H), g = cv.getContext('2d'), T = css('--police-titre'), B = 'Barlow, system-ui, sans-serif';
+  await Promise.all([document.fonts?.load(`700 60px ${T}`), document.fonts?.load('600 30px Barlow')]).catch(() => {});
   g.fillStyle = css(document.body.classList.contains('sans-courbes') ? '--surface' : '--fond'); g.fillRect(0, 0, L, H);
   courbes(g, L, H, css('--trait'));
   const im = i.photo && (await chargerImage(i.photo).catch(() => null)), haut = im ? 560 : 150;
   if (im) { couvrir(g, im, 60, 60, L - 120, haut - 30); g.strokeStyle = '#fff'; g.lineWidth = 14; g.strokeRect(60, 60, L - 120, haut - 30); }
-  balise(g, 60 + (im ? 24 : 0), (im ? haut - 90 : 70), 110);
+  const lg = i.logo && (await chargerImage(i.logo).catch(() => null)), xl = 60 + (im ? 24 : 0), yl = im ? haut - 90 : 70;
+  if (lg) { const k = Math.min(300 / lg.naturalWidth, 130 / lg.naturalHeight); g.drawImage(lg, xl, yl + 110 - lg.naturalHeight * k, lg.naturalWidth * k, lg.naturalHeight * k); } else balise(g, xl, yl, 110);
   let y = haut + 120;
   g.fillStyle = css('--texte');
   g.textBaseline = 'alphabetic';

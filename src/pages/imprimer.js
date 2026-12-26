@@ -5,6 +5,7 @@ import { nettoyer, REGLAGES } from '../noyau/format.js';
 import { lireFragment, lienJouer, lienEtape } from '../noyau/liens.js';
 import { qrSvg } from '../noyau/qr.js';
 import { repere, logo } from '../noyau/dessins.js';
+import { habitDe, pileDe } from '../noyau/theme.js';
 import { EPREUVES, chargerEpreuve } from '../epreuves/catalogue.js';
 import { QUETES, chargerQuete } from '../quetes/catalogue.js';
 import { pubDe, modifieDepuis } from '../atelier/publier.js';
@@ -40,7 +41,8 @@ const editable = (balise, texte, vide, classe) => h(balise, { contenteditable: '
 const FAIRE = {
   async affiche() {
     const im = images[P.image], M = mesures(P);
-    return [h('section', { class: 'feuille affiche' }, h('div', logo(70)), h('div', editable('h1', P.titre || 'Rallye', 'Titre'), editable('p', P.sousTitre, 'Sous-titre', 'sous')), im && h('img', { src: im, alt: '' }), pub ? h('div', { class: 'qr-grand' }, await qrSvg(lienJouer(pub))) : h('p', '(QR de départ après publication)'),
+    const T = habitDe(P), lg = images[P.habillage?.logo];
+    return [h('section', { class: 'feuille affiche', style: { '--accent': T.accent, '--vif': T.vif, '--police-titre': pileDe(T.police) } }, h('div', lg ? h('img', { class: 'affiche-logo', src: lg, alt: '' }) : logo(70)), h('div', editable('h1', P.titre || 'Rallye', 'Titre'), editable('p', P.sousTitre, 'Sous-titre', 'sous')), im && h('img', { src: im, alt: '' }), pub ? h('div', { class: 'qr-grand' }, await qrSvg(lienJouer(pub))) : h('p', '(QR de départ après publication)'),
       h('div', h('p', { class: 'marche' }, 'Scannez avec l’appareil photo du téléphone'), editable('p', [`${P.etapes.length} étapes`, P.fiche.duree || (P.reglage === 'balade' ? `environ ${Math.round(M.minutes / 10) * 10} min` : REGLAGES[P.reglage].duree), P.options.rendezVous?.texte && `Rendez-vous : ${P.options.rendezVous.texte}`].filter(Boolean).join(' · '), 'Date, heure, rendez-vous', 'infos-aff')), h('p', { class: 'pied-aff' }, 'Rien à installer. Prévoyez un téléphone chargé par équipe, et ouvrez le rallye avant de partir.'))];
   },
   async planche({ grand }) {

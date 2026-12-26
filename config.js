@@ -2,7 +2,7 @@
 export default {
   nom: 'Rallye',
   auteur: 'Rémy DEVODDERE',
-  version: '1.0.0',
+  version: '1.1.0',
 
   /* Adresse publique de l'appli (vide : l'adresse où elle est ouverte). À remplir si elle a un jour son propre nom de domaine. */
   adresse: '',

@@ -35,7 +35,7 @@ npm run preparer   # avant chaque mise en ligne
 | `src/atelier` | L'éditeur |
 | `src/services` | GitHub, Google Drive, synchronisation, direct, recherche de lieux |
 | `src/direct`, `src/pages` | Tableau de bord, catalogue, impression |
-| `donnees` | Banque d'énigmes et thèmes |
+| `donnees` | Banque d'énigmes, ambiances et écritures |
 | `demo` | Le rallye de démonstration |
 | `outils` | Serveur local, préparation, script Google pour les photos |
 
@@ -44,15 +44,17 @@ Ajouter une épreuve : un fichier dans `src/epreuves`, une ligne dans `src/epreu
 ## Où vont les données
 
 - **Un parcours publié** est un seul fichier chiffré (AES-GCM). La clé est dans le lien, après le `#`, une partie que le navigateur n'envoie pas au serveur. Un joueur qui a le lien et sait programmer peut toutefois retrouver les réponses.
-- **La position** des joueurs ne quitte pas leur téléphone.
+- **La position** des joueurs, le chemin parcouru et l'endroit où une photo a été prise ne quittent pas leur téléphone.
+- **Une photo libre** (le bouton appareil photo de la carte) ne part chez l'organisateur que si l'équipe le demande.
+- **Le tracé à suivre** : l'Atelier envoie la position des étapes au service d'itinéraires, seulement quand le créateur demande « Par les chemins ».
 - **Les photos** restent dans le téléphone en classe et dans les rallyes publics. Pour une fête, elles vont à l'organisateur, chiffrées.
 - **Le direct** passe par [ntfy.sh](https://ntfy.sh), qui ne voit que des messages chiffrés.
 - **Le jeton GitHub** du créateur reste dans ses appareils.
 
 ## Services et licences
 
-Fond de carte [OpenFreeMap](https://openfreemap.org), données © contributeurs OpenStreetMap ; recherche de lieux [Photon](https://photon.komoot.io) ; lieux connus et textes Wikipédia (CC BY-SA) ; traduction [MyMemory](https://mymemory.translated.net).
+Fond de carte [OpenFreeMap](https://openfreemap.org), données © contributeurs OpenStreetMap ; recherche de lieux [Photon](https://photon.komoot.io) ; itinéraires à pied [FOSSGIS](https://routing.openstreetmap.de), sinon [BRouter](https://brouter.de) ; lieux connus et textes Wikipédia (CC BY-SA) ; traduction [MyMemory](https://mymemory.translated.net).
 
-[MapLibre GL JS](https://maplibre.org) (BSD), [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), icônes [Lucide](https://lucide.dev) (ISC), polices Barlow (OFL). Les licences accompagnent les fichiers dans `lib` et `polices`.
+[MapLibre GL JS](https://maplibre.org) (BSD), [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), icônes [Lucide](https://lucide.dev) (ISC), polices Barlow, Fredoka, Playfair Display, Patrick Hand, Pirata One, Creepster, Rye, Bangers, VT323 et Oxanium (OFL), Mountains of Christmas (Apache 2.0). Les licences accompagnent les fichiers dans `lib` et `polices`.
 
 © Rémy DEVODDERE

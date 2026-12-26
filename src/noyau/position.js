@@ -48,12 +48,16 @@ export class ErreurPosition extends Error {
 }
 
 const ATTENTE_ACCORD = 25000;
+/* Quand la position est déjà suivie, la dernière mesure suffit : un téléphone immobile n'en envoie plus de nouvelles */
+let suivis = 0;
+const recente = (age, precision) => (suivis > 0 && derniere && Date.now() - derniere.t < age && derniere.precision <= precision ? derniere : null);
 /* Écoute pendant « duree » ms, s'arrête plus tôt si la précision est bonne ; rend la meilleure position */
 export function mesurer({ duree = 9000, bonne = 12, surProgres } = {}) {
   if (modeSimule) {
     return new Promise((ok, non) => setTimeout(() => (simulee ? ok({ ...simulee, t: Date.now() }) : non(new ErreurPosition('indisponible'))), 350));
   }
   if (!('geolocation' in navigator)) return Promise.reject(new ErreurPosition('indisponible'));
+  if (recente(20000, 25)) return Promise.resolve(derniere);
   return new Promise((ok, non) => {
     let meilleure = null, fini = false, id = null, erreur = null;
     const finir = () => {
@@ -62,6 +66,7 @@ export function mesurer({ duree = 9000, bonne = 12, surProgres } = {}) {
       clearTimeout(t);
       if (id != null) navigator.geolocation.clearWatch(id);
       if (meilleure) ok((derniere = meilleure));
+      else if (recente(60000, 200)) ok(derniere);
       else non(new ErreurPosition(erreur || 'lent'));
     };
     let t = setTimeout(finir, duree), premiere = true;
@@ -90,9 +95,11 @@ export function suivre(surPosition, surErreur) {
     return () => abonnesSimu.delete(surPosition);
   }
   if (!('geolocation' in navigator)) { surErreur?.(new ErreurPosition('indisponible')); return () => {}; }
+  suivis++;
   const id = navigator.geolocation.watchPosition((p) => surPosition((derniere = lireFix(p))), (e) => surErreur?.(new ErreurPosition(e.code === 1 ? 'refus' : 'indisponible')),
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
-  return () => navigator.geolocation.clearWatch(id);
+  let arrete = false;
+  return () => { navigator.geolocation.clearWatch(id); if (!arrete) suivis--; arrete = true; };
 }
 
 /* Est-on arrivé ? La tolérance suit la précision annoncée par le téléphone (40 m au plus) */

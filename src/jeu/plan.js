@@ -1,10 +1,11 @@
-/* Le plan : l'image fabriquée par l'Atelier (elle marche sans réseau), ou à défaut un tracé simple, avec les étapes et la position de l'équipe. */
-import { h, svg, icone, bouton } from '../noyau/dom.js';
+/* Le plan : quelles étapes montrer, le plan dessiné (pour le papier), et l'onglet Plan. */
+import { h, svg, icone } from '../noyau/dom.js';
 import { t } from '../noyau/langue.js';
-import { surPlan, mesurer, distance, simulation } from '../noyau/position.js';
-import { expliquerPosition } from '../noyau/position-aide.js';
+import { surPlan, distance, simulation } from '../noyau/position.js';
+import { pointsDe, longueur } from '../noyau/trace.js';
 import { zoomable } from '../noyau/zoom.js';
 import { distanceTexte } from '../noyau/texte.js';
+import { ecranCarte, aDesLieux } from './ecran-carte.js';
 
 /* Étapes montrées : celles déjà vues et la prochaine, sauf si trouver l'endroit fait partie du jeu */
 export function etapesDuPlan(jeu) {
@@ -13,7 +14,7 @@ export function etapesDuPlan(jeu) {
     if (!e.position) return false;
     if (jeu.finie(e.id)) return true;
     if (e.secrete && partie.courante !== e.id) return false;
-    if (e.guidage === 'aucun' || jeu.chercheur(e)) return jeu.partie.etapes[e.id]?.etat === 'epreuve' && !jeu.chercheur(e);
+    if (e.guidage !== 'fleche' || jeu.chercheur(e)) return jeu.partie.etapes[e.id]?.etat === 'epreuve' && !jeu.chercheur(e);
     return libre || partie.courante === e.id;
   }).map(({ e, n }) => ({ e, n: jeu.rang(e.id) || n }));
 }
@@ -30,7 +31,7 @@ export function cadreAuto(points) {
 /* marque : agrandir les numéros (impression) */
 export function planDe(jeu, { surAppui, hauteur, marque = 1 } = {}) {
   const { P } = jeu, l = etapesDuPlan(jeu), rv = P.options.rendezVous?.position;
-  const tous = [...P.etapes.map((e) => e.position), rv, jeu.demoPosition].filter(Boolean);
+  const trace = P.trace?.montrer === false ? [] : pointsDe(P.trace), tous = [...P.etapes.map((e) => e.position), rv, ...trace].filter(Boolean);
   if (!tous.length) return null;
   const fond = P.plan && jeu.media(P.plan.media), cadre = fond ? P.plan : cadreAuto(tous);
   const ratio = fond && P.plan.l ? P.plan.l / P.plan.h : ((cadre.est - cadre.ouest) * Math.cos((cadre.nord * Math.PI) / 180)) / (cadre.nord - cadre.sud);
@@ -42,7 +43,8 @@ export function planDe(jeu, { surAppui, hauteur, marque = 1 } = {}) {
     const [x1, y1] = xy(suite[i - 1].position), [x2, y2] = xy(e.position), L = Math.hypot(x2 - x1, y2 - y1) || 1, r = 27;
     if (L > 2 * r) d += `<path d="M${x1 + ((x2 - x1) * r) / L} ${y1 + ((y2 - y1) * r) / L}L${x2 - ((x2 - x1) * r) / L} ${y2 - ((y2 - y1) * r) / L}"/>`;
   });
-  const dessin = svg(`0 0 ${R} ${H}`, `<g fill="none" stroke="#8e1f74" stroke-width="5" opacity=".75">${d}</g><g class="etapes"></g><g class="moi"></g>`, { class: 'plan-dessus' });
+  const suivi = trace.length > 1 ? `M${trace.map((p) => xy(p).map((v) => v.toFixed(1)).join(' ')).join('L')}` : '';
+  const dessin = svg(`0 0 ${R} ${H}`, `<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${suivi}" stroke="#fff" stroke-width="11" opacity=".9"/><path d="${suivi}" stroke="#8e1f74" stroke-width="6"/></g><g fill="none" stroke="#8e1f74" stroke-width="5" opacity=".75">${suivi ? '' : d}</g><g class="etapes"></g><g class="moi"></g>`, { class: 'plan-dessus' });
   const couche = dessin.querySelector('.etapes'), moi = dessin.querySelector('.moi');
   if (rv) { const [x, y] = xy(rv); couche.append(...svg('0 0 1 1', `<g transform="translate(${x} ${y}) scale(${marque})"><path d="M0-26 24 18H-24z" fill="#fff" fill-opacity=".85" stroke="#8e1f74" stroke-width="6" stroke-linejoin="round"/></g>`).children); }
   for (const { e, n } of l) {
@@ -67,21 +69,19 @@ export function planDe(jeu, { surAppui, hauteur, marque = 1 } = {}) {
 const my = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 const latDe = (c, fy) => ((2 * Math.atan(Math.exp(my(c.nord) - fy * (my(c.nord) - my(c.sud)))) - Math.PI / 2) * 180) / Math.PI;
 
-/* L'onglet Plan */
+/* L'onglet Plan : la carte entière, à parcourir du doigt */
 export function ongletPlan(jeu, zone) {
-  const p = planDe(jeu);
-  if (!p) { zone.append(h('div', { class: 'vide' }, icone('map', 40), h('p', t('Ce rallye n’a pas de plan : tout se joue avec les consignes.')))); return; }
-  const etat = h('p', { class: 'aide', role: 'status' });
-  const b = bouton(t('Où suis-je ?'), { icone: 'focus', classe: 'secondaire', onclick: async () => {
-    b.disabled = true;
-    etat.textContent = t('Je cherche votre position…');
-    try {
-      const f = await mesurer({ duree: 7000, surProgres: p.placer });
-      jeu.dernierePosition = f;
-      etat.textContent = p.placer(f) ? t('Vous êtes au point bleu, à {n} m près.', { n: Math.round(f.precision) }) : t('Vous êtes en dehors du plan.');
-    } catch (e) { etat.textContent = expliquerPosition(e); } finally { b.disabled = false; }
-  } });
-  zone.append(p.el, p.echelle, h('p', { class: 'aide' }, jeu.P.options.ordre === 'libre' ? t('Toutes les étapes, à faire dans l’ordre que vous voulez.') : t('Les étapes déjà faites, et la prochaine si elle n’est pas à deviner.')), b, etat);
-  const c = jeu.P.etapes.find((e) => e.id === jeu.partie.courante);
-  if (c?.position && c.guidage === 'fleche' && !jeu.chercheur(c) && !jeu.finie(c.id)) zone.append(h('a', { class: 'btn discret', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${c.position.lat},${c.position.lon}` }, icone('external-link', 20), h('span', t('Itinéraire dans Google Maps'))));
+  if (!aDesLieux(jeu.P)) { zone.append(h('div', { class: 'vide' }, icone('map', 40), h('p', t('Ce rallye n’a pas de plan : tout se joue avec les consignes.')))); return undefined; }
+  const { P, partie } = jeu, F = ecranCarte(jeu, zone, { geste: 'bouger', cadrer: 'tout', part: 0.4 }), trace = pointsDe(P.trace);
+  const chemin = h('span'), compter = () => { const x = t('{d} parcourus', { d: distanceTexte(jeu.gps.parcouru()) }); if (chemin.textContent !== x) chemin.textContent = x; };
+  F.tete.append(h('div', { class: 'feuille-titre' }, h('h1', { tabindex: '-1' }, t('Plan')), h('p', { class: 'aide' }, chemin, trace.length > 1 && ` · ${t('tracé de {d}', { d: distanceTexte(longueur(trace)) })}`)));
+  const c = P.etapes.find((e) => e.id === partie.courante);
+  F.corps.append(...[
+    h('ul', { class: 'legende' }, trace.length > 1 && h('li', h('i', { class: 'l-trace' }), t('Le tracé à suivre')), h('li', h('i', { class: 'l-pas' }), t('Votre chemin')), h('li', h('i', { class: 'l-etape' }), P.options.ordre === 'libre' ? t('Toutes les étapes, à faire dans l’ordre que vous voulez.') : t('Les étapes déjà faites, et la prochaine si elle n’est pas à deviner.'))),
+    !partie.fin && h('label', { class: 'case' }, h('input', { type: 'checkbox', checked: jeu.gps.enregistre, onchange: (e) => { jeu.gps.enregistrer(e.target.checked); } }), h('span', h('b', t('Enregistrer mon chemin')), h('small', t('Il reste dans ce téléphone. Écran éteint, le GPS s’arrête : le trait devient pointillé.')))),
+    c?.position && c.guidage === 'fleche' && !jeu.chercheur(c) && !jeu.finie(c.id) && h('a', { class: 'btn discret', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${c.position.lat},${c.position.lon}` }, icone('external-link', 20), h('span', t('Itinéraire dans Google Maps'))),
+  ].filter(Boolean));
+  compter();
+  const arret = jeu.gps.ecouter(compter);
+  return () => { arret(); F.fermer(); };
 }

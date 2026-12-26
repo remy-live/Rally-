@@ -3,6 +3,17 @@
 @font-face { font-family: Barlow; font-weight: 600 700; font-display: swap; src: url(../polices/barlow-latin-600-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(../polices/barlow-condensed-latin-600-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(../polices/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+/* Les titres des habillages : chaque fichier n'est chargé que si le rallye s'en sert */
+@font-face { font-family: 'Rallye Ronde'; font-weight: 400 700; font-display: swap; size-adjust: 96%; src: url(../polices/titre-ronde.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Elegante'; font-weight: 400 700; font-display: swap; size-adjust: 94%; src: url(../polices/titre-elegante.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Main'; font-weight: 400 700; font-display: swap; size-adjust: 108%; src: url(../polices/titre-main.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Pirate'; font-weight: 400 700; font-display: swap; size-adjust: 114%; src: url(../polices/titre-pirate.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Frisson'; font-weight: 400 700; font-display: swap; size-adjust: 100%; src: url(../polices/titre-frisson.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Western'; font-weight: 400 700; font-display: swap; size-adjust: 80%; src: url(../polices/titre-western.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye BD'; font-weight: 400 700; font-display: swap; size-adjust: 104%; src: url(../polices/titre-bd.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Pixel'; font-weight: 400 700; font-display: swap; size-adjust: 112%; src: url(../polices/titre-pixel.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Futur'; font-weight: 400 700; font-display: swap; size-adjust: 90%; src: url(../polices/titre-futur.woff2) format('woff2'); }
+@font-face { font-family: 'Rallye Hiver'; font-weight: 400 700; font-display: swap; size-adjust: 108%; src: url(../polices/titre-hiver.woff2) format('woff2'); }
 
 :root {
   color-scheme: light;
@@ -15,7 +26,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 90px; }
-body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--fond); color: var(--texte); font: 400 1.0625rem/1.5 var(--police); overflow-wrap: break-word; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--fond); color: var(--texte); font: 400 1.0625rem/1.5 var(--police); overflow-wrap: break-word; font-variant-numeric: lining-nums; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, h4 { font-family: var(--police-titre); font-weight: 700; line-height: 1.1; margin: 0; text-wrap: balance; }
 h1 { font-size: 2.1rem; } h2 { font-size: 1.6rem; } h3 { font-size: 1.3rem; } h4 { font-size: 1.1rem; }
 p { margin: 0 0 .75em; text-wrap: pretty; } p:last-child { margin-bottom: 0; }
@@ -30,6 +41,8 @@ hr { border: 0; border-top: 1px solid var(--trait); margin: 1.2rem 0; }
 summary { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--vif); outline-offset: 2px; border-radius: 6px; }
 ::selection { background: var(--vif); color: var(--sur-vif); }
+.embleme { width: auto; max-width: 46vw; object-fit: contain; }
+body.fond-photo::before { content: ''; position: fixed; inset: 0; z-index: -1; opacity: 1 !important; -webkit-mask: none !important; mask: none !important; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--fond) var(--voile), transparent), color-mix(in srgb, var(--fond) var(--voile), transparent)), var(--photo-fond) center/cover no-repeat !important; }
 .ico { flex: none; vertical-align: -.2em; }
 
 /* ---------- Boutons ---------- */

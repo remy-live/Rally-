@@ -5,6 +5,7 @@ import { jingle, vibrer, estMuet, regler } from '../noyau/sons.js';
 import { confettis } from '../noyau/animations.js';
 import { QUETES, chargerQuete } from '../quetes/catalogue.js';
 import { agrandir } from '../noyau/zoom.js';
+import { photoLibre, voirPhoto } from './ecran-carte.js';
 import { qrSvg } from '../noyau/qr.js';
 import { compacter } from '../noyau/paquet.js';
 import { lienJouer } from '../noyau/liens.js';
@@ -85,14 +86,14 @@ export function ongletSac(jeu, zone) {
   if (s.indices.length) zone.append(h('section', { class: 'carte' }, h('h3', t('Indices gagnés')), h('ul', { class: 'indices-gagnes' }, s.indices.map((i) => h('li', i.texte)))));
   const g = h('div', { class: 'album' }), titre = h('h3', t('Vos photos')), boite = h('section', { class: 'carte', hidden: true }, titre, g);
   zone.append(boite);
-  const rien = h('div', { class: 'vide' }, icone('backpack', 40), h('p', t('Vide pour l’instant. Objets, indices et photos arriveront ici.')));
+  const rien = h('div', { class: 'vide' }, icone('backpack', 40), h('p', t('Vide pour l’instant. Objets, indices et photos arriveront ici.'))), prendre = !partie.fin && bouton(t('Prendre une photo'), { icone: 'camera', classe: 'secondaire', onclick: () => photoLibre(jeu) });
   jeu.album.toutes().then(async (l) => {
     const u = l.filter((x) => x.prete);
-    if (vide && !u.length) return zone.append(rien);
-    if (!u.length) return;
+    if (vide && !u.length) return zone.append(rien, prendre || '');
+    if (!u.length) return zone.append(prendre || '');
     boite.hidden = false;
-    for (const x of u) { const a = await jeu.album.adresse(x.id); if (a) g.append(h('button', { type: 'button', onclick: () => agrandir(a) }, h('img', { src: a, alt: '', loading: 'lazy' }))); }
-    boite.append(bouton(t('Partager mes photos'), { icone: 'share-2', classe: 'secondaire', onclick: () => jeu.album.partager() }));
+    for (const x of u) { const a = await jeu.album.adresse(x.id); if (a) g.append(h('button', { type: 'button', onclick: () => voirPhoto(jeu, x.id) }, h('img', { src: a, alt: '', loading: 'lazy' }))); }
+    boite.append(h('div', { class: 'rang' }, prendre, bouton(t('Partager mes photos'), { icone: 'share-2', classe: 'secondaire', onclick: () => jeu.album.partager() })));
   });
 }
 

@@ -1,5 +1,6 @@
 /* Relire le parcours avant de le publier. Rend une liste de problèmes, du plus grave au simple conseil. */
 import { distance } from '../noyau/position.js';
+import { pointsDe, longueur, surTrace } from '../noyau/trace.js';
 import { mediasUtiles, SECURITE } from '../noyau/format.js';
 import { chargerEpreuve, EPREUVES } from '../epreuves/catalogue.js';
 import { chargerQuete, QUETES } from '../quetes/catalogue.js';
@@ -8,10 +9,10 @@ import { lienSur } from '../noyau/dom.js';
 import { textes, traduire } from '../noyau/langue.js';
 
 export const nomEtape = (P, e) => { const i = P.etapes.indexOf(e); return `Étape ${i + 1}${e.nom ? ` « ${e.nom} »` : ''}`; };
-/* Longueur à pied (les rues font un détour d'un quart) et durée : 4 km/h, plus 4 minutes par étape */
+/* Longueur à pied, celle du tracé s'il y en a un (sinon, les rues font un détour d'un quart) et durée : 4 km/h, plus 4 minutes par étape */
 export function mesures(P) {
   const pts = etapesPrincipales(P).map((e) => e.position).filter(Boolean);
-  const d = pts.reduce((s, p, i) => (i ? s + distance(pts[i - 1], p) : 0), 0) * 1.25;
+  const trace = pointsDe(P.trace), d = trace.length > 1 ? longueur(trace) : longueur(pts) * 1.25;
   return { distance: d, minutes: Math.round(d / 67 + etapesPrincipales(P).length * 4 + (P.fin.enigme ? 4 : 0)), poids: mediasUtiles(P).reduce((s, id) => s + (P.medias[id]?.taille || 0), 0) };
 }
 
@@ -72,6 +73,8 @@ export async function verifierParcours(P) {
 
   /* Deux étapes trop proches pour le GPS */
   const gps = P.etapes.filter((e) => e.position && e.deblocage.position && !estChercheur(e));
+  const trace = P.trace?.montrer ? pointsDe(P.trace) : [];
+  if (trace.length > 1) gps.forEach((e) => { const d = surTrace(trace, e.position).ecart; if (d > 80) dire('attention', `${nomEtape(P, e)} est à ${Math.round(d / 10) * 10} m du tracé à suivre : refaites-le, ou déplacez l’étape.`, { etape: e.id }); });
   gps.forEach((a, i) => gps.slice(i + 1).forEach((b) => { const d = distance(a.position, b.position); if (d < 30) dire('attention', `${nomEtape(P, a)} et ${nomEtape(P, b)} sont à ${Math.round(d)} m l’une de l’autre : le GPS ne les distinguera pas. Mettez un QR.`, { etape: b.id }); }));
 
   for (const q of P.quetes) {

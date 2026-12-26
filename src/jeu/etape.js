@@ -13,6 +13,7 @@ import { confettis } from '../noyau/animations.js';
 import { EPREUVES, chargerEpreuve } from '../epreuves/catalogue.js';
 import { mediasDe, bulle, personnageDe, boutonLire } from './medias.js';
 import { guider } from './guide.js';
+import { ecranCarte, suivreEtape, sonnerArrivee, aDesLieux, bandeau } from './ecran-carte.js';
 import * as M from './partie.js';
 
 /* La photo de l'étape, recadrée sur le détail si l'Atelier l'a demandé */
@@ -41,40 +42,56 @@ export function ecranEtape(jeu, zone) {
   if (!e) return choixLibre(jeu, zone);
   const s = M.etatEtape(partie, e.id), n = jeu.rang(e.id);
   const tete = h('header', { class: 'etape-tete' }, repere(e.secrete ? '★' : n, 58), h('div', h('p', { class: 'surtitre' }, e.secrete ? t('Étape secrète') : t('Étape {n} sur {total}', { n, total: partie.ordre.length })), h('h1', { tabindex: '-1' }, e.nom || (e.secrete ? t('Étape secrète') : t('Étape {n}', { n })))));
+  // En chemin, ou quand trouver l'endroit fait partie du jeu : la carte d'abord. Devant une question, plus de carte.
+  if (aDesLieux(P) && (s.etat === 'aller' || (s.etat === 'epreuve' && M.estChercheur(e)))) {
+    const F = ecranCarte(jeu, zone, { part: s.etat === 'aller' ? 0.46 : 0.58 }), distanceEl = h('b', { class: 'etape-distance' }), note = h('p', { class: 'note', role: 'status', hidden: true });
+    if (s.etat === 'aller') tete.querySelector('.surtitre').append(' ', distanceEl);
+    F.tete.append(tete, note);
+    const fin = s.etat === 'aller' ? aller(jeu, F.corps, e, s, F) : epreuve(jeu, F.corps, e, s);
+    const arret = suivreEtape(jeu, e, { etat: distanceEl, note, surArrivee: F.surArrivee });
+    return () => { arret(); F.fermer(); fin?.(); };
+  }
   zone.append(tete);
   if (s.etat === 'aller') return aller(jeu, zone, e, s);
-  if (s.etat === 'epreuve') return epreuve(jeu, zone, e, s);
+  if (s.etat === 'epreuve') { const fin = epreuve(jeu, zone, e, s); if (jeu.simu && aDesLieux(P) && e.repondre.some((m) => M.TROUVER.has(m.type))) bandeau(jeu, zone); return fin; }
   return reussite(jeu, zone, e, s);
 }
 
 /* ---------- Ordre libre : choisir l'étape ---------- */
 function choixLibre(jeu, zone) {
   const { P, partie } = jeu, reste = M.resteLibre(P, partie);
-  zone.append(h('header', { class: 'etape-tete' }, repere('depart', 58), h('div', h('p', { class: 'surtitre' }, tn(reste.length, '{n} étape à faire', '{n} étapes à faire')), h('h1', { tabindex: '-1' }, t('Où allez-vous ?')))));
+  const F = aDesLieux(P) && ecranCarte(jeu, zone, { cadrer: 'tout' });
+  jeu.choisirEtape = (id) => { M.ouvrir(P, partie, id); jeu.evenement('etape'); jeu.dessiner(); };
+  if (F) zone = F.corps;
+  (F?.tete || zone).append(h('header', { class: 'etape-tete' }, repere('depart', 58), h('div', h('p', { class: 'surtitre' }, tn(reste.length, '{n} étape à faire', '{n} étapes à faire')), h('h1', { tabindex: '-1' }, t('Où allez-vous ?')))));
   zone.append(h('ul', { class: 'choix-etapes' }, M.etapesPrincipales(P).map((e, i) => {
     const s = partie.etapes[e.id], fini = jeu.finie(e.id), d = jeu.dernierePosition && e.position && e.guidage !== 'aucun' && !jeu.chercheur(e) ? distanceTexte(jeu.distanceA(e.position)) : '';
-    return h('li', h('button', { type: 'button', disabled: fini, onclick: () => { M.ouvrir(P, partie, e.id); jeu.evenement('etape'); jeu.dessiner(); } }, repere(i + 1, 42, fini ? 'plein' : ''), h('span', h('b', e.nom || t('Étape {n}', { n: i + 1 })), h('small', fini ? tn(s.points, '{n} point', '{n} points') : s?.debut ? t('Commencée') : d)), icone(fini ? 'check' : 'chevron-right')));
+    return h('li', h('button', { type: 'button', disabled: fini, onclick: () => jeu.choisirEtape(e.id) }, repere(i + 1, 42, fini ? 'plein' : ''), h('span', h('b', e.nom || t('Étape {n}', { n: i + 1 })), h('small', fini ? tn(s.points, '{n} point', '{n} points') : s?.debut ? t('Commencée') : d)), icone(fini ? 'check' : 'chevron-right')));
   })));
   if (partie.ordre.some((id) => jeu.finie(id))) zone.append(bouton(t('Terminer le rallye'), { icone: 'flag', classe: 'secondaire', onclick: async () => { if (await confirmer(tn(reste.length, 'Il reste {n} étape. Terminer quand même ?', 'Il reste {n} étapes. Terminer quand même ?'), { titre: t('Terminer le rallye'), ok: t('Terminer'), non: t('Continuer') })) jeu.terminer(); } }));
+  return () => F && F.fermer();
 }
 
 /* ---------- Y aller et débloquer ---------- */
-function aller(jeu, zone, e, s) {
+function aller(jeu, zone, e, s, F = null) {
   const { P } = jeu, d = e.deblocage, manque = M.objetManquant(P, jeu.partie, e);
   const perso = e.scenario?.personnage && personnageDe(P, e.scenario.personnage);
-  zone.append(...[jeu.roles?.(), photoDe(jeu, e), e.aller && h('div', { class: 'consigne' }, boutonLire(e.aller), texteRiche(e.aller)), !e.aller && !e.photo && h('p', { class: 'consigne' }, d.qr && !(d.position && e.position) ? t('Cherchez le QR de l’étape.') : t('Allez jusqu’à l’étape.'))].filter(Boolean));
+  const photo = photoDe(jeu, e), consigne = e.aller && h('div', { class: 'consigne' }, boutonLire(e.aller), texteRiche(e.aller));
+  // Posées sur la carte, la photo et la consigne se tiennent côte à côte : la carte garde la place
+  zone.append(...[jeu.roles?.(), F && photo && consigne ? h('div', { class: ['aller-duo', e.aller.length > 160 && 'long'] }, photo, consigne) : [photo, consigne], !e.aller && !e.photo && h('p', { class: 'consigne' }, d.qr && !(d.position && e.position) ? t('Cherchez le QR de l’étape.') : t('Allez jusqu’à l’étape.'))].flat().filter(Boolean));
   if (manque) {
     zone.append(bulle(jeu, perso, t('Il vous manque quelque chose : {o}. Cherchez d’abord cet objet.', { o: manque })) || h('p', { class: 'note' }, icone('lock', 20), t('Il vous manque quelque chose : {o}. Cherchez d’abord cet objet.', { o: manque })));
     if (P.options.ordre === 'libre') zone.append(retourChoix(jeu));
   }
-  const etat = h('p', { class: 'aide centre', role: 'status' }), actions = h('div', { class: 'pile actions' });
+  // Sur la carte, le bouton principal reste sous le pouce ; le reste se lit dans la feuille
+  const etat = h('p', { class: 'aide centre', role: 'status' }), actions = h('div', { class: 'pile actions' }), pied = F ? h('div', { class: 'rang-actions' }) : actions;
   const debloquer = (methode) => {
     if (manque) return message(t('Il vous manque quelque chose : {o}. Cherchez d’abord cet objet.', { o: manque }), { type: 'erreur' });
     jeu.debloquer(e.id, methode);
   };
   const ici = d.position && e.position;
   if (ici) {
-    if (e.guidage === 'fleche') actions.append(bouton(t('Me guider'), { icone: 'navigation', classe: 'secondaire', onclick: async () => { if (await guider({ cible: e.position, titre: e.nom || t('Étape {n}', { n: jeu.rang(e.id) }) })) debloquer('position'); } }));
+    if (e.guidage === 'fleche') pied.append(bouton(t('Me guider'), { icone: 'navigation', classe: 'secondaire', onclick: async () => { if (await guider({ cible: e.position, titre: e.nom || t('Étape {n}', { n: jeu.rang(e.id) }) })) debloquer('position'); } }));
     const b = bouton(t('Je suis arrivé'), { icone: 'map-pin', classe: 'grand', onclick: async () => {
       b.disabled = true;
       etat.textContent = t('Je cherche votre position…');
@@ -96,10 +113,11 @@ function aller(jeu, zone, e, s) {
         secours.hidden = false;
       } finally { b.disabled = false; }
     } });
-    actions.append(b);
+    pied.append(b);
+    if (F) F.surArrivee = (la) => { if (la && !b.classList.contains('arrive') && !manque) sonnerArrivee(); b.classList.toggle('arrive', la); };
   }
   if (d.qr || !ici && !d.mot) {
-    actions.append(bouton(t('Scanner le QR de l’étape'), { icone: 'scan-qr-code', classe: ici ? 'secondaire' : 'grand', onclick: async () => {
+    (ici ? actions : pied).append(bouton(t('Scanner le QR de l’étape'), { icone: 'scan-qr-code', classe: ici ? 'secondaire' : 'grand', onclick: async () => {
       const r = await scanner({ titre: t('Le QR de l’étape'), accepter: (x) => lireFragment(x).e === e.code || (P.etapes.some((y) => y.code === lireFragment(x).e) ? t('Ce QR est celui d’une autre étape.') : t('Ce QR n’est pas le bon.')) });
       if (r) debloquer('qr');
     } }));
@@ -110,7 +128,8 @@ function aller(jeu, zone, e, s) {
     actions.append(d.mot && !d.qr && !ici ? f : h('details', { class: 'repli' }, h('summary', d.qr ? t('Taper le mot écrit sous le QR') : t('Taper le mot trouvé sur place')), f));
   }
   const secours = h('button', { type: 'button', class: 'lien', hidden: s.rates < 2 && !(manque && P.options.ordre !== 'libre'), onclick: () => jeu.codeSecours(e) }, t('Ça ne marche pas ? Utiliser le code de secours'));
-  zone.append(etat, actions, secours);
+  if (F) F.pied.append(etat, pied.children.length ? pied : '');
+  zone.append(...[!F && etat, actions, secours].filter(Boolean));
   if (jeu.codeRecu === e.code) queueMicrotask(() => { jeu.codeRecu = null; debloquer('qr'); });
   if (P.options.ordre === 'libre' && !manque) zone.append(retourChoix(jeu));
 }

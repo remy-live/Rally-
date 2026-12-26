@@ -4,10 +4,11 @@ import { COULEURS_EQUIPE } from '../jeu/partie.js';
 import { jingle, debloquer } from '../noyau/sons.js';
 import { confettis } from '../noyau/animations.js';
 import { repere } from '../noyau/dessins.js';
+import { habitDe, appliquerTheme } from '../noyau/theme.js';
 
 const couleur = (c) => COULEURS_EQUIPE[c]?.[0] || '#526268';
 /* Un écran plein, commandé au clavier ou d'un appui. avancer(sens) rend false quand il n'y a plus rien */
-function scene({ avancer, classe = '', fermer = () => {} }) {
+function scene({ P, avancer, classe = '', fermer = () => {} }) {
   debloquer();
   const zone = h('div', { class: 'scene-zone' }), d = h('dialog', { class: `plein spectacle ${classe}`, 'aria-label': 'Projection' }, zone, h('div', { class: 'spectacle-barre' }, bouton('', { icone: 'chevron-left', classe: 'rond verre', titre: 'Précédent', onclick: () => avancer(-1) }), bouton('', { icone: 'chevron-right', classe: 'rond verre', titre: 'Suivant', onclick: () => avancer(1) }), bouton('', { icone: 'x', classe: 'rond verre', titre: 'Quitter', onclick: () => finir() })));
   const finir = () => { if (!d.isConnected) return; document.removeEventListener('keydown', clavier); document.fullscreenElement && document.exitFullscreen?.().catch(() => {}); d.close(); d.remove(); fermer(); };
@@ -15,6 +16,10 @@ function scene({ avancer, classe = '', fermer = () => {} }) {
   document.addEventListener('keydown', clavier);
   d.addEventListener('cancel', (e) => { e.preventDefault(); finir(); });
   zone.addEventListener('click', (e) => { if (!e.target.closest('button')) avancer(e.clientX > innerWidth * 0.3 ? 1 : -1); });
+  // Le podium prend l'habit du rallye ; sans ambiance choisie, il se joue dans le noir
+  const T = P && (P.theme !== 'balise' || P.habillage?.accent) ? habitDe(P) : habitDe({ theme: 'nuit' });
+  appliquerTheme(T, d);
+  d.style.setProperty('--scene', T.decor || T.fond);
   document.body.append(d);
   d.showModal();
   zone.tabIndex = -1;
@@ -65,7 +70,7 @@ export function spectaclePodium(T) {
     if (k === 1) { titre.textContent = `Bravo ${e.n} !`; confettis({ nombre: 260, duree: 5200 }); }
     pret = true;
     return undefined;
-  }, s = scene({ avancer, classe: 'scene-podium', fermer: T.dessiner });
+  }, s = scene({ P: T.P, avancer, classe: 'scene-podium', fermer: T.dessiner });
   marches.forEach(([r, el]) => { el.hidden = r > n; });
   s.zone.append(titre, places, h('p', { class: 'aide-scene' }, 'Touchez l’écran ou appuyez sur espace'));
 }
@@ -79,7 +84,7 @@ export async function spectacleVote(T, g) {
   T.garder();
   let etape = 0;
   const cartes = [], compte = h('b', '0'), points = () => l.map((_, i) => Object.values(v.voix).filter((c) => +c === i).length + (v.mains[i] || 0));
-  const s = scene({ classe: 'scene-vote', avancer: (sens) => { if (sens > 0) etape ? s.finir() : reveler(); }, fermer: () => { v.ouvert = false; T.surVoix = null; T.commander('*', 'finvote', { v: id }); T.garder(); T.dessiner(); } });
+  const s = scene({ P: T.P, classe: 'scene-vote', avancer: (sens) => { if (sens > 0) etape ? s.finir() : reveler(); }, fermer: () => { v.ouvert = false; T.surVoix = null; T.commander('*', 'finvote', { v: id }); T.garder(); T.dessiner(); } });
   const maj = () => { compte.textContent = points().reduce((a, b) => a + b, 0); };
   T.surVoix = (x) => x === v && maj();
   for (const [i, y] of l.entries()) {

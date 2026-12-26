@@ -14,10 +14,13 @@ export function albumDe(jeu) {
       const p = await (jeu.photoSimulee?.(opts) || prendrePhoto(opts));
       return p ? album.ranger(p, origine) : null;
     },
-    /* origine : { o: 'e' (étape) ou 'q' (quête), ref } */
+    /* origine : { o: 'e' (étape), 'q' (quête) ou 'l' (photo libre), ref } */
     async ranger({ blob, l, h, type = 'photo' }, origine) {
       const id = identifiant(12), octets = new Uint8Array(await blob.arrayBuffer());
-      const x = { id, partie: partie.id, ...origine, type, mime: blob.type || 'image/jpeg', l, h, date: Date.now(), donnees: octets, prete: false, envoyee: false };
+      const p = jeu.dernierePosition, x = { id, partie: partie.id, ...origine, type, mime: blob.type || 'image/jpeg', l, h, date: Date.now(), donnees: octets, prete: origine.o === 'l', envoyee: false };
+      // Où elle a été prise : pour l'épingler sur la carte, jamais envoyé
+      if (p && Date.now() - (p.t || 0) < 60000 && type !== 'dessin') Object.assign(x, { lat: p.lat, lon: p.lon });
+      x.mini = await miniature(blob).catch(() => null);
       await ecrire('photos', x).catch(() => {});
       prevus.set(id, x);
       return { id, url: adresseDe(id, x.mime, octets) };
@@ -41,7 +44,10 @@ export function albumDe(jeu) {
       album.vider();
     },
     enCours: false,
-    async aEnvoyer() { return envoiActif() ? (await album.toutes()).filter((x) => x.prete && !x.envoyee) : []; },
+    /* Une photo libre ne part que si l'équipe l'a demandé */
+    async aEnvoyer() { return envoiActif() ? (await album.toutes()).filter((x) => x.prete && !x.envoyee && (x.o !== 'l' || x.offerte)) : []; },
+    envoiPossible: envoiActif,
+    async offrir(id) { const x = await album.lire(id); if (!x) return; x.offerte = true; await ecrire('photos', x).catch(() => {}); album.vider(); },
     /* Envoie ce qui attend, une photo après l'autre ; s'arrête au premier échec et réessaiera plus tard */
     async vider() {
       if (album.enCours || !envoiActif() || navigator.onLine === false) return;
@@ -73,7 +79,17 @@ export function albumDe(jeu) {
   };
   return album;
 }
+/* Une vignette pour la carte : cent photos entières ne tiendraient pas en mémoire */
+async function miniature(blob) {
+  const u = URL.createObjectURL(blob);
+  try {
+    const im = await chargerImage(u), c = Math.min(im.naturalWidth, im.naturalHeight), cv = toile(120, 120);
+    cv.getContext('2d').drawImage(im, (im.naturalWidth - c) / 2, (im.naturalHeight - c) / 2, c, c, 0, 0, 120, 120);
+    return cv.toDataURL('image/jpeg', 0.7);
+  } finally { URL.revokeObjectURL(u); }
+}
 export function nomDe(P, x) {
+  if (x.o === 'l') return `souvenir-${x.id.slice(0, 6)}.${/png/.test(x.mime) ? 'png' : 'jpg'}`;
   const k = x.o === 'q' ? P.quetes.findIndex((q) => q.id === x.ref) : P.etapes.findIndex((e) => e.id === x.ref), quoi = x.o === 'q' ? P.quetes[k]?.nom : P.etapes[k]?.nom;
   return `${x.o === 'q' ? 'quete' : 'etape'}-${String(k + 1).padStart(2, '0')}${quoi ? '-' + nomFichier(quoi).slice(0, 30) : ''}-${x.id.slice(0, 4)}.${/png/.test(x.mime) ? 'png' : 'jpg'}`;
 }

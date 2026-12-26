@@ -45,7 +45,7 @@ export function ouvrir(P, partie, id, maintenant = Date.now()) {
   return s;
 }
 /* Rien à débloquer si l'épreuve consiste justement à trouver l'endroit, ou si aucun moyen n'est coché */
-const TROUVER = new Set(['lieu', 'chaud', 'cap']);
+export const TROUVER = new Set(['lieu', 'chaud', 'cap']);
 export const estChercheur = (e) => e.repondre.length > 0 && TROUVER.has(e.repondre[0].type);
 export function besoinArriver(e) {
   if (estChercheur(e)) return false;

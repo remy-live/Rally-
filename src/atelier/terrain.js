@@ -8,18 +8,21 @@ import { nouvelleEtape } from '../noyau/format.js';
 import { garderAllume } from '../noyau/ecran.js';
 import { debloquer, jingle, vibrer } from '../noyau/sons.js';
 import { enregistrerVoix, vignette } from './medias.js';
+import { noterPas, pasDe, longueurPas, longueur, pointsDe } from '../noyau/trace.js';
+import { distanceTexte } from '../noyau/texte.js';
+import { poserTrace } from './trace.js';
 
 export function modeTerrain(A) {
-  const { projet } = A, ajoutees = [];
+  const { projet } = A, ajoutees = [], pas = [], debut = Date.now();
   return new Promise((rendre) => {
     let f = null, fini = false, fix = null, recents = [], sansGps = false;
     debloquer();
     const video = h('video', { playsinline: true, muted: true, autoplay: true });
     video.muted = true;
-    const gps = h('span', { class: 'terrain-gps' }, 'GPS…'), info = h('p', { class: 'scan-aide', hidden: true }), bande = h('div', { class: 'terrain-bande' }), compte = h('b', '0 étape');
+    const gps = h('span', { class: 'terrain-gps' }, 'GPS…'), info = h('p', { class: 'scan-aide', hidden: true }), bande = h('div', { class: 'terrain-bande' }), compte = h('b', '0 étape'), chemin = h('span', { class: 'terrain-chemin' });
     const declencheur = h('button', { type: 'button', class: 'declencheur', 'aria-label': 'Prendre une photo et créer une étape', onclick: photographier });
     const d = h('dialog', { class: 'plein cam terrain', 'aria-label': 'Sur le terrain' }, h('div', { class: 'cam-cadre' }, video),
-      h('div', { class: 'plein-tete' }, h('div', compte, gps), bouton('Terminer', { icone: 'check', classe: 'verre', onclick: () => finir() })),
+      h('div', { class: 'plein-tete' }, h('div', compte, gps, chemin), bouton('Terminer', { icone: 'check', classe: 'verre', onclick: () => finir() })),
       h('div', { class: 'plein-pied' }, info, bande, h('div', { class: 'cam-barre' }, bouton('', { icone: 'map-pin-plus', classe: 'rond verre', titre: 'Étape sans photo', onclick: () => ajouter(null) }), declencheur, bouton('', { icone: 'pencil', classe: 'rond verre', titre: 'Noter une idée pour la dernière étape', onclick: noter }))));
 
     const lampe = garderAllume();
@@ -31,6 +34,7 @@ export function modeTerrain(A) {
       gps.textContent = `à ${Math.round(p.precision)} m près`;
       gps.className = `terrain-gps ${p.precision <= 12 ? 'bon' : p.precision <= 25 ? 'moyen' : 'mauvais'}`;
       affiner();
+      if (noterPas(pas, p, debut)) chemin.textContent = `${distanceTexte(longueurPas(pas))} enregistrés`;
     }, (e) => { sansGps = true; gps.textContent = 'sans GPS'; gps.className = 'terrain-gps mauvais'; info.hidden = false; info.textContent = expliquerPosition(e); });
     /* La dernière étape s'améliore tant qu'on reste sur place */
     let derniere = null;
@@ -94,13 +98,23 @@ export function modeTerrain(A) {
       d.close();
       d.remove();
       projet.sauver();
-      rendre(ajoutees);
+      rendre({ ids: ajoutees, points: longueurPas(pas) > 60 ? pasDe(pas).flat() : [] });
     }
     d.addEventListener('cancel', (e) => { e.preventDefault(); finir(); });
     document.body.append(d);
     d.showModal();
     demarrer();
   });
+}
+
+/* Le chemin fait pendant la prise de vue peut devenir le tracé à suivre */
+export async function garderTrace(A, points) {
+  const { projet } = A, d = distanceTexte(longueur(points)), avant = projet.P.trace;
+  const r = await dialogue({
+    titre: `Votre chemin : ${d}`, corps: h('div', { class: 'pile' }, h('p', 'Il a été enregistré pendant que vous marchiez. Voulez-vous que les joueurs le suivent sur leur carte ?'), avant && h('p', { class: 'note' }, icone('route', 20), `Il remplacera le tracé actuel (${distanceTexte(longueur(pointsDe(avant)))}).`)),
+    boutons: [{ texte: avant ? 'Garder l’ancien' : 'Non merci', valeur: null, classe: 'secondaire' }, { texte: 'Le garder pour moi', valeur: 'moi', classe: 'secondaire' }, { texte: 'Le montrer aux joueurs', valeur: 'tous' }],
+  });
+  if (r) { poserTrace(projet, points, 'terrain', r === 'tous'); message('Tracé gardé : il est sur la carte, vous pouvez le retoucher.', { type: 'succes' }); }
 }
 
 /* Au retour : garder, enlever, nommer, remettre dans l'ordre */

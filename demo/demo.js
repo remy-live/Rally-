@@ -31,6 +31,8 @@ export async function demonstration() {
   Object.assign(P, {
     id: 'demonstration', titre: 'Le secret du jardinier', sousTitre: 'Démonstration, sans quitter son canapé', image: 'grille', auteur: 'Rémy DEVODDERE',
     intro: 'Le vieux jardinier du parc a caché une boîte avant de partir à la retraite. Il a laissé des énigmes un peu partout, et quatre chiffres.\n\nLe parc est vrai : c’est le Jardin des Plantes, à Paris. L’histoire est inventée. Promenez-vous sur la carte avec le doigt ou les flèches, ou touchez « Aller à l’étape ».',
+    // Par les allées du jardin : un itinéraire à pied calculé sur les données d'OpenStreetMap
+    trace: { l: ['ovbiHixlM@@JJJFTPA\\ECEC@^A?WLe@Td@UVM?BBLHf@H`@V~ABNPfAVvADXZhB@HNbA@F`BxJ@BOFc@TUJC@ZpBIDQHUJFXc@RVvAAD?FAD@BMFMHMF@F]P[NSJWLA^I\\AJ?DALE^_@`@_@VODB|AC}ANE^W^a@D_@@M?E@KH]@_@VMLGMFWLA^I\\AJ?DJFRKDAD@DDDF@J@J?LCLGEI@G@GDEFEFFDDEDCDCD?D@BBDD@D@F@FAHCFCFEBC?E?ECACAG?G?E@CBC@AB?B?BB@D?DADABA@A?CAAA?C???B@@B@@?@A@C@E?EAECCC?C?A@CBAB?D?F@F@BDBD?B?DCBGBG@IAGAGAEEECCEAE?EBEBEDGEDGDGFEFAHAFDBM?MAKAKEGEEEAE@SJKG?E@KH]@_@IDEEKGMCUVO?Um@STRUe@kAOSISbAuATOr@Yz@c@LGLGTMCMg@}CHG@B??@@'], origine: 'chemins', montrer: true },
     plan: { media: 'plan', ...PLAN, l: 1076, h: 806, credit: '© OpenStreetMap' }, personnages: [{ id: 'jardinier', nom: 'Le jardinier', emoji: '👨‍🌾', image: null }, { id: 'chouette', nom: 'La chouette', emoji: '🦉', image: null }],
   });
   Object.assign(P.options, { equipes: 'nom', nbEquipes: 1, photos: 'telephone', direct: false, penaliteErreur: 2, plafondQuetes: 20, codeOrga: '1234', rendezVous: { texte: 'La grille du parc', position: ici(48.843420, 2.364420, 20) } });
@@ -62,7 +64,7 @@ export async function demonstration() {
   ];
   P.fin = {
     enigme: { titre: 'La boîte du jardinier', question: 'La boîte est là, sous le banc. Il manque le code.', points: 20, epreuve: { type: 'cadenas', code: '4729' } },
-    blocs: [{ id: 'b1', type: 'score' }, { id: 'b2', type: 'tresor', titre: 'La boîte s’ouvre', texte: 'Dedans, un sachet de graines et un mot : « Le vrai trésor, c’est la promenade. »', animation: 'coffre', code: '' }, { id: 'b3', type: 'explications' }, { id: 'b4', type: 'souvenir' }, { id: 'b5', type: 'lien', titre: 'À votre tour', texte: 'Créez votre rallye dans l’Atelier, avec vos photos et vos énigmes.', bouton: 'Ouvrir l’Atelier', url: new URL('../atelier.html', import.meta.url).href }],
+    blocs: [{ id: 'b1', type: 'score' }, { id: 'b6', type: 'promenade' }, { id: 'b2', type: 'tresor', titre: 'La boîte s’ouvre', texte: 'Dedans, un sachet de graines et un mot : « Le vrai trésor, c’est la promenade. »', animation: 'coffre', code: '' }, { id: 'b3', type: 'explications' }, { id: 'b4', type: 'souvenir' }, { id: 'b5', type: 'lien', titre: 'À votre tour', texte: 'Créez votre rallye dans l’Atelier, avec vos photos et vos énigmes.', bouton: 'Ouvrir l’Atelier', url: new URL('../atelier.html', import.meta.url).href }],
   };
   P.traductions = { en: anglais };
   return { P, medias };

@@ -4,8 +4,6 @@ import { REGLAGES, MUSIQUES } from '../noyau/format.js';
 import { QUETES, IDEES, chargerQuete } from '../quetes/catalogue.js';
 import { EPREUVES, chargerEpreuve } from '../epreuves/catalogue.js';
 import { ANIMATIONS } from '../noyau/animations.js';
-import { THEMES } from '../../donnees/themes.js';
-import { encreSur } from '../noyau/images.js';
 import { extrait } from '../noyau/sons.js';
 import { outils, carte, choisirType, rangement } from './formulaire.js';
 import { choisirMedia, vignette, choisirFichiers, importerFichier } from './medias.js';
@@ -55,7 +53,7 @@ export function rubriqueQuetes(A) {
 /* ---------- Écran de fin ---------- */
 const BLOCS = {
   score: ['trophy', 'Score', 'Points, titre obtenu, carton poinçonné'], texte: ['message-circle', 'Mot de la fin', 'Un texte, une image, un son ou une vidéo'], tresor: ['gift', 'Trésor', 'Un code de cadenas, ou l’endroit où il est caché'],
-  explications: ['book-open', 'Réponses et explications', 'Pour chaque étape : la réponse et le fin mot de l’histoire'], souvenir: ['image', 'Souvenir', 'Une image à partager, un diplôme à imprimer'], defi: ['send', 'Défi', '« Fais mieux que moi », avec le score à battre'], lien: ['external-link', 'Suite', 'Un bouton vers un site ou un autre rallye'],
+  explications: ['book-open', 'Réponses et explications', 'Pour chaque étape : la réponse et le fin mot de l’histoire'], promenade: ['route', 'Promenade', 'La carte du chemin parcouru, la distance et les photos là où elles ont été prises'], souvenir: ['image', 'Souvenir', 'Une image à partager, un diplôme à imprimer'], defi: ['send', 'Défi', '« Fais mieux que moi », avec le score à battre'], lien: ['external-link', 'Suite', 'Un bouton vers un site ou un autre rallye'],
 };
 export function rubriqueFin(A) {
   const { projet } = A, zone = h('div', { class: 'rubrique' });
@@ -85,6 +83,7 @@ export function rubriqueFin(A) {
     if (t === 'texte') reg.push(o.texte('Titre', 'titre', { max: 80 }), o.long('Texte', 'texte', { lignes: 3 }), h('div', { class: 'rang' }, o.media('Image', 'media', { type: 'image' })));
     if (t === 'tresor') reg.push(o.texte('Titre', 'titre', { max: 80, placeholder: 'Le trésor' }), o.long('Ce qu’on découvre', 'texte', { lignes: 2, placeholder: 'Le coffre est derrière le vieux four à pain.' }), h('div', { class: 'deux-col' }, o.texte('Code du cadenas', 'code', { max: 12, placeholder: '4729' }), o.choix('Animation', 'animation', Object.entries(ANIMATIONS))));
     if (t === 'explications') reg.push(o.texte('Titre', 'titre', { max: 80, placeholder: 'Les réponses' }));
+    if (t === 'promenade') reg.push(o.texte('Titre', 'titre', { max: 80, placeholder: 'Votre promenade' }), h('p', { class: 'aide' }, 'Le chemin reste dans le téléphone de l’équipe, qui peut le garder en fichier GPX. Sans GPS, ce bloc ne s’affiche pas.'));
     if (t === 'souvenir') reg.push(o.texte('Titre', 'titre', { max: 80, placeholder: 'Le souvenir' }), h('p', { class: 'aide' }, 'L’image reprend la dernière photo de l’équipe, son nom et ses points. Dans un rallye public, elle prend la photo du parcours.'));
     if (t === 'defi') reg.push(o.texte('Titre', 'titre', { max: 80, placeholder: 'Fais mieux que moi' }), o.long('Texte', 'texte', { lignes: 2 }));
     if (t === 'lien') reg.push(o.texte('Titre', 'titre', { max: 80 }), o.long('Texte', 'texte', { lignes: 2 }), o.texte('Adresse', 'url', { max: 1000, placeholder: 'https://…', mode: 'url' }), o.texte('Texte du bouton', 'bouton', { max: 60, placeholder: 'Continuer' }));
@@ -102,13 +101,9 @@ export function rubriqueReglages(A) {
   const { projet } = A, zone = h('div', { class: 'rubrique' });
   const dessiner = () => {
     const P = () => projet.P, o = outils(projet, P, { groupe: 'P', refaire: dessiner }), O = outils(projet, () => projet.P.options, { groupe: 'opt', refaire: dessiner }), F = outils(projet, () => projet.P.fiche, { groupe: 'fiche', refaire: dessiner }), opt = P().options;
-    const couv = h('div', { class: 'couv' });
-    const dc = () => { const im = P().image; couv.replaceChildren(im ? vignette(projet, im) : h('div', { class: 'sans-photo' }, icone('image', 34)), h('div', { class: 'rang' }, bouton(im ? 'Changer' : 'Image de couverture', { icone: 'image', classe: 'secondaire petit', onclick: async () => { const r = await choisirMedia(projet, 'image'); if (r) { projet.changer((p) => { p.image = r; }); dc(); } } }), im && bouton('Retirer', { classe: 'discret petit', onclick: () => { projet.changer((p) => { p.image = null; }); dc(); } }))); };
-    dc();
-    A.accepterDepot(couv, async (f) => { const r = await importerFichier(projet, f); if (r?.type === 'image') { projet.changer((p) => { p.image = r.id; }); dc(); } });
     zone.replaceChildren(...[
       h('header', { class: 'rubrique-tete' }, h('h2', 'Réglages')),
-      carte('r.titre', 'flag', 'Présentation', P().titre || 'sans titre', () => [o.texte('Titre', 'titre', { max: 120, placeholder: 'Le secret du vieux moulin' }), o.texte('Sous-titre', 'sousTitre', { max: 160, placeholder: 'Rallye photo à Saint-Leu' }), couv, o.long('Présentation', 'intro', { placeholder: 'Il était une fois…', aide: 'Le début de l’histoire et les règles, sur l’écran de départ.' }), o.texte('Signé', 'auteur', { max: 80 })], { ouverte: true }),
+      carte('r.titre', 'flag', 'Présentation', P().titre || 'sans titre', () => [o.texte('Titre', 'titre', { max: 120, placeholder: 'Le secret du vieux moulin' }), o.texte('Sous-titre', 'sousTitre', { max: 160, placeholder: 'Rallye photo à Saint-Leu' }), o.long('Présentation', 'intro', { placeholder: 'Il était une fois…', aide: 'Le début de l’histoire et les règles, sur l’écran de départ.' }), o.texte('Signé', 'auteur', { max: 80 }), bouton('Couverture, couleurs, photos : le Style', { icone: 'palette', classe: 'secondaire petit', onclick: () => { A.vue.section = 'style'; A.dessiner(); } })], { ouverte: true }),
       carte('r.jeu', 'users', 'Équipes et déroulé', [REGLAGES[P().reglage].nom, { nom: 'équipes', numero: 'équipes numérotées', aucune: 'sans équipe' }[opt.equipes], { impose: 'ordre imposé', libre: 'ordre libre', rotation: 'départs décalés' }[opt.ordre]].join(' · '), () => [
         o.bloc('Réglage de départ', h('div', { class: 'reglages' }, Object.entries(REGLAGES).map(([k, r]) => h('button', { type: 'button', 'aria-pressed': String(P().reglage === k), onclick: async () => { if (P().reglage === k) return; if (!(await confirmer(`Les options seront celles de « ${r.nom} » : ${r.resume} Vos étapes ne changent pas.`, { titre: `Passer en ${r.nom}`, ok: 'Changer' }))) return; projet.changer((p) => { p.reglage = k; Object.assign(p.options, structuredClone(r.options)); }); dessiner(); } }, icone(r.icone, 24), h('b', r.nom), h('small', r.resume))))),
         O.choix('Équipes', 'equipes', [['nom', 'Nom et couleur'], ['numero', 'Un numéro'], ['aucune', 'Pas d’équipe']], { apres: dessiner }), opt.equipes !== 'aucune' && O.nombre('Nombre d’équipes', 'nbEquipes', { min: 1, max: 30 }), opt.equipes !== 'aucune' && O.coche('Un rôle pour chacun, qui tourne à chaque étape', 'roles', { aide: 'Navigateur, lecteur, scribe, photographe, gardien du temps' }),
@@ -126,9 +121,6 @@ export function rubriqueReglages(A) {
         opt.photos === 'organisateur' && O.choix('Par quel chemin ?', 'envoi', [['direct', 'Le direct, sans rien régler'], ['drive', 'Mon Google Drive']], { apres: dessiner, aide: opt.envoi === 'drive' ? 'Une photo, un fichier, rangés par équipe dans votre Drive. Demande le petit script fourni (voir MISE-EN-ROUTE).' : 'Gardez le tableau de bord ouvert pendant le rallye : il reçoit les photos au fur et à mesure. Passé 3 heures, une photo non reçue est perdue.' }),
         opt.photos === 'organisateur' && opt.envoi === 'drive' && [O.texte('Adresse du script', 'urlEnvoi', { max: 300, placeholder: 'https://script.google.com/macros/s/…/exec', mode: 'url' }), O.texte('Mot de passe d’envoi', 'cleEnvoi', { max: 80, aide: 'Il part avec le rallye et ne permet que d’envoyer.' }), champLecture(O, projet), bouton('Essayer', { icone: 'cloud-check', classe: 'secondaire petit', onclick: async (e) => { const b = e.currentTarget; if (!adresseScriptOk(projet.P.options.urlEnvoi)) return message('Cette adresse n’est pas celle d’un script Google (elle finit par /exec).', { type: 'erreur' }); b.disabled = true; try { await essayerScript(projet.P.options.urlEnvoi, projet.P.options.cleEnvoi, await motLecture(projet.P.options.urlEnvoi)); message('Le script répond. Les photos iront dans votre Drive.', { type: 'succes' }); } catch (x) { message(`Le script ne répond pas comme prévu : ${x.message}`, { type: 'erreur', duree: 6000 }); } finally { b.disabled = false; } } })],
         O.coche('Classement en direct', 'direct', { aide: 'Le nom d’équipe, l’étape et les points, chiffrés. Coupé, le score se lit sur un QR à la fin.' })].flat().filter(Boolean)),
-      carte('r.theme', 'palette', 'Thème et musiques', (THEMES.find((t) => t.id === P().theme) || THEMES[0]).nom, () => [
-        h('div', { class: 'themes', role: 'radiogroup', 'aria-label': 'Thème' }, THEMES.map((t) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(P().theme === t.id), style: { background: t.decor || t.fond, color: t.texte, fontFamily: t.police || null }, onclick: (e) => { projet.changer((p) => { p.theme = t.id; }); [...e.currentTarget.parentNode.children].forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); } }, h('i', { style: { background: t.surface, borderColor: t.trait } }, h('span', t.nom), h('b', { style: { background: t.accent, color: encreSur(t.accent) } }, 'OK'))))),
-        musiques(A)]),
       carte('r.persos', 'user', 'Personnages', P().personnages.length ? P().personnages.map((p) => `${p.image ? '' : p.emoji} ${p.nom}`).join(', ') : 'aucun', () => { const z = h('div', { class: 'pile' }); const d = () => z.replaceChildren(h('p', { class: 'aide' }, 'Touchez un personnage pour le changer. On le place ensuite dans une étape, sous « Scénario » ou comme « Voix ».'), choixPersonnage(A, () => null, async (id) => { if (id) { await editerPersonnage(A, id); } d(); })); d(); return z; }),
       carte('r.public', 'globe', 'Rallye public', P().fiche.public ? `dans le catalogue · ${P().fiche.lieu || 'lieu à préciser'}` : 'privé : seulement avec le lien', () => [
         F.coche('Proposer ce rallye dans le catalogue public', 'public', { aide: 'N’importe qui pourra le trouver et y jouer, à toute heure, sans organisateur.', apres: (v) => { if (v) projet.changer((p) => { Object.assign(p.options, { photos: 'telephone', direct: false }); }); dessiner(); } }),
@@ -151,10 +143,10 @@ function champLecture(O, projet) {
 
 /* Musiques d'ambiance : plusieurs par moment, tirées au sort. Un fichier nommé « depart 1.mp3 » se range tout seul. */
 const RANGER = [[/^(depart|accueil|lobby|intro)/, 'depart'], [/^(marche|chemin|ambiance|route)/, 'marche'], [/^(enigme|question|epreuve|suspens)/, 'enigme'], [/^(bonne|juste|reussite|bravo|gagne)/, 'bonne'], [/^(fin|podium|final)/, 'fin']];
-function musiques(A) {
+export function musiques(A) {
   const { projet } = A, zone = h('div', { class: 'bloc' });
   const poser = (k, id) => projet.changer((P) => { (P.musiques[k] ||= []).push(id); });
-  const dessiner = () => zone.replaceChildren(h('span', { class: 'etiquette' }, 'Musiques d’ambiance'), h('p', { class: 'aide' }, 'Facultatives, à la charge du téléphone. Plusieurs par moment : elles sont tirées au sort. Dans un rallye public, seulement des musiques dont vous avez les droits.'),
+  const dessiner = () => zone.replaceChildren(h('p', { class: 'aide' }, 'Facultatives, à la charge du téléphone. Plusieurs par moment : elles sont tirées au sort. Dans un rallye public, seulement des musiques dont vous avez les droits.'),
     ...Object.entries(MUSIQUES).map(([k, nom]) => h('div', { class: 'musique' }, h('b', nom), (projet.P.musiques[k] || []).map((id) => h('span', { class: 'pastille' }, h('button', { type: 'button', 'aria-label': 'Écouter', onclick: async () => extrait(await projet.adresse(id), 0, 12, { forcer: true }) }, icone('play', 14)), (projet.P.medias[id]?.nom || 'son').replace(/\.\w+$/, '').slice(0, 24), h('button', { type: 'button', 'aria-label': 'Retirer', onclick: () => { projet.changer((P) => { P.musiques[k] = P.musiques[k].filter((x) => x !== id); }); dessiner(); } }, icone('x', 14)))), bouton('', { icone: 'plus', classe: 'rond petit discret', titre: `Ajouter une musique : ${nom}`, onclick: async () => { const id = await choisirMedia(projet, 'son'); if (id) { poser(k, id); dessiner(); } } }))),
     bouton('Ajouter plusieurs fichiers', { icone: 'folder-open', classe: 'secondaire petit', titre: 'Un fichier nommé « depart 1.mp3 » se range tout seul', onclick: async () => {
       let n = 0;
