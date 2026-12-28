@@ -29,6 +29,7 @@ export const anglais = {
 
   'q.bingo.nom': 'Living-room bingo', 'q.bingo.consigne': 'Look around you, right where you are. Who can find everything?',
   'q.bingo.cases': 'something red | a book | a plant | something that ticks | a sock | a perfect circle | a letter R | some wood | a window',
+  'q.oui.nom': 'A YES in photos', 'q.oui.consigne': 'Write OUI, French for yes, with things around you: a plate, a glass, a pen… One photo per letter.',
   'q.mot.nom': 'The hidden word', 'q.mot.consigne': 'Each stop gives you a letter. Use five of them to make a word that lions and gate posts are carved from.', 'q.mot.mot': 'STONE',
   'q.calembour.nom': 'The imaginary shop', 'q.calembour.consigne': 'Come up with a name for a gardening shop, using a play on words.',
 

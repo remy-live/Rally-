@@ -59,6 +59,7 @@ export async function demonstration() {
 
   P.quetes = [
     { id: 'bingo', type: 'bingo', nom: 'Bingo du salon', consigne: 'Regardez autour de vous, là où vous êtes. Qui trouve tout ?', bonus: 9, photo: false, validation: 'honneur', apres: null, cases: ['quelque chose de rouge', 'un livre', 'une plante', 'un truc qui fait tic-tac', 'une chaussette', 'un rond parfait', 'une lettre R', 'du bois', 'une fenêtre'] },
+    { id: 'oui', type: 'alphabet', nom: 'Un OUI en photos', consigne: 'Écrivez OUI avec ce qui vous entoure : une assiette, un verre, un stylo… Une photo par lettre.', mot: 'OUI', bonus: 6, validation: 'honneur', apres: null },
     { id: 'mot', type: 'lettres', nom: 'Le mot caché', consigne: 'Chaque étape donne une lettre. Avec cinq d’entre elles, formez un mot qui brûle encore un peu.', bonus: 8, apres: 'grille', mot: 'TISON' },
     { id: 'calembour', type: 'calembour', nom: 'La boutique imaginaire', consigne: 'Inventez le nom d’une boutique de jardinage, en jouant sur les mots.', bonus: 6, photo: false, validation: 'honneur', apres: 'lion' },
   ];
