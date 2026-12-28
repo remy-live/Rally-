@@ -49,7 +49,7 @@ export async function verifierParcours(P) {
     for (const m of e.repondre) {
       if (!EPREUVES[m.type]) { dire('bloque', `${n} : type d’épreuve inconnu (${m.type}).`, ou); continue; }
       for (const x of (await chargerEpreuve(m.type)).verifier(m, e, P)) dire('bloque', `${n} : ${x}.`, ou);
-      if (['photo', 'texte', 'dessin'].includes(m.type) && !e.question.trim() && !(m.consigne || '').trim()) dire('bloque', `${n} : dites ce qu’il faut faire, dans la consigne.`, ou);
+      if (['photo', 'texte', 'dessin', 'legende'].includes(m.type) && !e.question.trim() && !(m.consigne || '').trim()) dire('bloque', `${n} : dites ce qu’il faut faire, dans la consigne.`, ou);
       if (P.fiche.public && ['organisateur', 'vote'].includes(m.validation)) dire('attention', `${n} : dans un rallye public, personne ne valide. Choisissez « Sur l’honneur ».`, ou);
     }
     if (e.repondre.some((m) => ['choix', 'libre', 'estimation', 'ordre', 'cadenas'].includes(m.type)) && !e.question.trim() && !e.medias.some((m) => m.moment === 'consigne') && !e.repondre.some((m) => m.consigne)) dire('attention', `${n} : il manque la question.`, ou);

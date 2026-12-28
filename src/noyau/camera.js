@@ -34,8 +34,8 @@ export function choisirPhoto({ face, capture = false, multiple = false } = {}) {
   });
 }
 
-/* Rend { blob, l, h } ou null. calque : adresse d'une image à superposer ; galerie : autoriser une photo déjà prise */
-export function prendrePhoto({ titre = '', face = 'arriere', calque = null, galerie = false, max = 1400, qualite = 0.78 } = {}) {
+/* Rend { blob, l, h } ou null. calque : adresse d'une image à superposer (carre : au milieu, sur le carré que l'on gardera) ; galerie : autoriser une photo déjà prise */
+export function prendrePhoto({ titre = '', face = 'arriere', calque = null, carre = false, galerie = false, max = 1400, qualite = 0.78 } = {}) {
   return new Promise((rendre) => {
     let f = null, fini = false, cote = face, prise = null, adresse = null;
     const video = h('video', { playsinline: true, muted: true, autoplay: true });
@@ -44,6 +44,12 @@ export function prendrePhoto({ titre = '', face = 'arriere', calque = null, gale
     const masque = calque && h('img', { class: 'cam-calque', src: calque, alt: '' });
     const reglage = calque && h('input', { type: 'range', min: 0, max: 100, value: 45, 'aria-label': t('Transparence'), oninput: () => { masque.style.opacity = reglage.value / 100; } });
     if (masque) masque.style.opacity = 0.45;
+    const centrer = () => {
+      const v = video.videoWidth, k = video.videoHeight, c = Math.min(v, k) * Math.min(video.clientWidth / v, video.clientHeight / k);
+      if (masque && carre && c > 0) Object.assign(masque.style, { inset: '50% auto auto 50%', width: `${c}px`, height: `${c}px`, transform: 'translate(-50%, -50%)' });
+    };
+    video.addEventListener('resize', centrer);
+    addEventListener('resize', centrer);
     const info = h('p', { class: 'scan-aide', hidden: true });
     const declencheur = h('button', { type: 'button', class: 'declencheur', 'aria-label': t('Prendre la photo'), onclick: declencher });
     const avant = h('div', { class: 'cam-barre' },
@@ -60,6 +66,7 @@ export function prendrePhoto({ titre = '', face = 'arriere', calque = null, gale
     function finir(v) {
       if (fini) return;
       fini = true;
+      removeEventListener('resize', centrer);
       f?.getTracks().forEach((x) => x.stop());
       if (adresse) URL.revokeObjectURL(adresse);
       d.close();
@@ -74,6 +81,7 @@ export function prendrePhoto({ titre = '', face = 'arriere', calque = null, gale
         video.srcObject = f;
         video.classList.toggle('miroir', cote === 'avant');
         await video.play().catch(() => {});
+        centrer();
         info.hidden = true;
       } catch (e) {
         f = null;

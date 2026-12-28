@@ -8,6 +8,7 @@ import { enBlob } from '../noyau/images.js';
 import { chargerCarte } from '../noyau/carte.js';
 import { pointsDe } from '../noyau/trace.js';
 import { outilTrace } from './trace.js';
+import { outilPose } from './pose.js';
 import config from '../../config.js';
 
 const FRANCE = [[-5.2, 41.3], [9.6, 51.2]];
@@ -16,7 +17,7 @@ const FOND_VIDE = { version: 8, sources: {}, layers: [{ id: 'fond', type: 'backg
 
 export async function creerCarte(conteneur, options = {}) {
   const L = await chargerCarte();
-  const c = new L.Map({ container: conteneur, style: config.carte, bounds: FRANCE, fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxZoom: 20, locale: { 'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer', 'AttributionControl.ToggleAttribution': 'Sources de la carte' }, ...options });
+  const c = new L.Map({ container: conteneur, style: config.carte, bounds: config.cadre || FRANCE, fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxZoom: 20, locale: { 'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer', 'AttributionControl.ToggleAttribution': 'Sources de la carte' }, ...options });
   c.touchZoomRotate.disableRotation();
   c.keyboard.disableRotation?.();
   let ok = false;
@@ -77,7 +78,8 @@ export async function carteEditeur(A, zone) {
     A.vue.etape && { icone: 'map-pin', texte: 'Y placer l’étape ouverte', faire: () => A.deplacer(A.vue.etape, x) },
     { icone: 'external-link', texte: 'Lire l’article', faire: () => open(`https://fr.wikipedia.org/wiki/${encodeURIComponent(x.nom.replace(/ /g, '_'))}`, '_blank', 'noopener') },
   ].filter(Boolean));
-  zone.append(h('div', { class: 'carte-haut' }, champRecherche(carte, (x) => pose(x.lon, x.lat, x.nom)), autour, moi));
+  zone.append(h('div', { class: 'carte-haut' }, champRecherche(carte, (x) => { if (!(poseur.mode && vaste(x))) pose(x.lon, x.lat, x.nom); }), autour, moi));
+  const vaste = (x) => x.commune || (x.etendue && distance({ lat: x.etendue[1], lon: x.etendue[0] }, { lat: x.etendue[3], lon: x.etendue[2] }) > 900);
 
   /* Un appui sur la carte propose d'ajouter ou de déplacer */
   let fantome = null;
@@ -85,10 +87,10 @@ export async function carteEditeur(A, zone) {
   const pose = (lon, lat, nom = '') => {
     oterFantome();
     const e = A.vue.etape && projet.etape(A.vue.etape);
-    const el = h('div', { class: 'fantome' }, h('div', { class: 'fantome-boite' }, bouton(nom ? `Ajouter « ${nom.slice(0, 26)} »` : 'Ajouter une étape ici', { icone: 'plus', classe: 'petit', onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.ajouterEtape({ nom, lieu: nom, position: { lat, lon, rayon: 25 } }); } }), e && bouton(e.position ? 'Déplacer ici' : 'Placer ici', { icone: 'map-pin', classe: 'petit secondaire', titre: e.nom, onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.deplacer(e.id, { lat, lon }); } }), bouton('Une surprise ici', { icone: 'binoculars', classe: 'petit secondaire', titre: 'S’ouvre quand on passe à côté', onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.ajouterSurprise({ nom, position: { lat, lon, rayon: 30 } }); } })), h('i'));
+    const el = h('div', { class: 'fantome' }, h('div', { class: 'fantome-boite' }, bouton(nom ? `Ajouter « ${nom.slice(0, 26)} »` : 'Ajouter une étape ici', { icone: 'plus', classe: 'petit', onclick: (ev) => { ev.stopPropagation(); oterFantome(); if (poseur.mode) A.poserEtape({ lat, lon }, { nom }); else A.ajouterEtape({ nom, lieu: nom, position: { lat, lon, rayon: 25 } }); } }), !poseur.mode && e && bouton(e.position ? 'Déplacer ici' : 'Placer ici', { icone: 'map-pin', classe: 'petit secondaire', titre: e.nom, onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.deplacer(e.id, { lat, lon }); } }), !poseur.mode && bouton('Une surprise ici', { icone: 'binoculars', classe: 'petit secondaire', titre: 'S’ouvre quand on passe à côté', onclick: (ev) => { ev.stopPropagation(); oterFantome(); A.ajouterSurprise({ nom, position: { lat, lon, rayon: 30 } }); } })), h('i'));
     fantome = new L.Marker({ element: el, anchor: 'bottom' }).setLngLat([lon, lat]).addTo(carte);
   };
-  carte.on('click', (e) => { if (outil.toucher({ lat: e.lngLat.lat, lon: e.lngLat.lng })) return undefined; if (fantome) return oterFantome(); return pose(e.lngLat.lng, e.lngLat.lat); });
+  carte.on('click', (e) => { const p = { lat: e.lngLat.lat, lon: e.lngLat.lng }; if (outil.toucher(p)) return undefined; if (fantome && poseur.mode) oterFantome(); if (poseur.toucher(p)) return undefined; if (fantome) return oterFantome(); return pose(e.lngLat.lng, e.lngLat.lat); });
 
   /* Sans tracé à suivre, un simple fil montre l'ordre des étapes */
   const ligne = () => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: projet.P.trace ? [] : projet.P.etapes.filter((e) => e.position && !e.secrete).map((e) => [e.position.lon, e.position.lat]) } });
@@ -99,7 +101,9 @@ export async function carteEditeur(A, zone) {
     try { carte.addSource('trace', { type: 'geojson', data: ligne() }); carte.addLayer({ id: 'trace', type: 'line', source: 'trace', paint: { 'line-color': '#8e1f74', 'line-width': 3, 'line-opacity': 0.6, 'line-dasharray': [1.5, 1.5] } }); } catch { /* le style n'est pas prêt, on réessaiera */ }
   };
   carte.on('style.load', tracer);
-  const outil = outilTrace(A, { carte, L, zone, terrain: () => A.terrain(), surMode: (oui) => { oterFantome(); zone.classList.toggle('en-trace', oui); } });
+  const outil = outilTrace(A, { carte, L, zone, terrain: () => A.terrain(), surMode: (oui) => { oterFantome(); if (oui) poseur.editer(false); zone.classList.toggle('en-trace', oui); } });
+  const poseur = outilPose(A, { carte, zone, surMode: (oui) => { oterFantome(); if (oui && outil.mode) outil.arreter(); }, chercherMoi: () => maPosition(carte, moi) });
+  A.retracer = () => { tracer(); outil.dessiner(); };
 
   const api = {
     carte,
@@ -110,7 +114,7 @@ export async function carteEditeur(A, zone) {
         vus.add(e.id);
         let r = reperes.get(e.id);
         if (!r) {
-          const el = h('button', { type: 'button', class: 'repere-etape', onclick: (ev) => { ev.stopPropagation(); if (!outil.toucher(projet.etape(e.id)?.position, { etape: true })) A.ouvrirEtape(e.id); } });
+          const el = h('button', { type: 'button', class: 'repere-etape', onclick: (ev) => { ev.stopPropagation(); const x = projet.etape(e.id); if (!outil.toucher(x?.position, { etape: true }) && !poseur.toucher(x?.position, x)) A.ouvrirEtape(e.id); } });
           r = new L.Marker({ element: el, draggable: true }).setLngLat([e.position.lon, e.position.lat]).addTo(carte);
           r.on('dragend', () => { const p = r.getLngLat(); A.deplacer(e.id, { lat: p.lat, lon: p.lng }); });
           reperes.set(e.id, r);
@@ -139,7 +143,9 @@ export async function carteEditeur(A, zone) {
       for (const [id, r] of etoiles) if (!la.has(id)) { r.remove(); etoiles.delete(id); }
       tracer();
       outil.dessiner();
-      if (cadrer || (!cadree && vus.size)) { cadree = true; api.cadrer(); }
+      poseur.dessiner();
+      // Au premier endroit touché, la carte ne bouge pas sous le doigt
+      if (cadrer || (!cadree && vus.size)) { cadree = true; if (cadrer || !poseur.mode) api.cadrer(); }
     },
     cadrer() {
       const p = projet.P.etapes.map((e) => e.position).filter(Boolean);
@@ -148,10 +154,13 @@ export async function carteEditeur(A, zone) {
       carte.fitBounds([[c.ouest, c.sud], [c.est, c.nord]], { padding: 30, maxZoom: 17.5, duration: 500 });
     },
     montrer(p) { if (p && !carte.getBounds().contains([p.lon, p.lat])) carte.easeTo({ center: [p.lon, p.lat], zoom: Math.max(carte.getZoom(), 16) }); },
+    poser: (oui) => poseur.editer(oui),
     redimensionner: () => carte.resize(),
     fermer: () => carte.remove(),
   };
   api.actualiser();
+  // Un parcours vide : la carte attend déjà la première étape
+  if (!projet.P.etapes.length && projet.P.options.deblocage.position) poseur.editer(true);
   return api;
 }
 

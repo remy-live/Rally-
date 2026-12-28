@@ -2,7 +2,7 @@
 export default {
   nom: 'Rallye',
   auteur: 'Rémy DEVODDERE',
-  version: '1.2.1',
+  version: '1.3.0',
 
   /* Adresse publique de l'appli (vide : l'adresse où elle est ouverte). À remplir si elle a un jour son propre nom de domaine. */
   adresse: '',
@@ -21,4 +21,7 @@ export default {
 
   /* Fond de carte */
   carte: 'https://tiles.openfreemap.org/styles/liberty',
+
+  /* Où s'ouvre la carte de l'Atelier : [[ouest, sud], [est, nord]]. Vide : la France */
+  cadre: null,
 };

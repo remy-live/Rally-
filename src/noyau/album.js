@@ -144,7 +144,7 @@ export async function fabriquerAlbum(a, { surPage } = {}) {
     const lots = [];
     for (let i = 0; i < Math.max(1, s.photos?.length || 0); i += 6) lots.push((s.photos || []).slice(i, i + 6));
     for (const [k, lot] of lots.entries()) {
-      const ims = (await Promise.all(lot.map((p) => image(p.url)))).map((im, i) => im && { im, ...lot[i] }).filter(Boolean), D = disposer(ims.map((x) => x.im.naturalWidth / x.im.naturalHeight), LARGE, { haut: ims.length === 1 ? 520 : ims.length > 4 ? 380 : 400 }), legendes = ims.some((x) => x.legende) ? 44 : 0, rangees = new Set(D.cases.map((c) => c.y)).size;
+      const ims = (await Promise.all(lot.map((p) => image(p.url)))).map((im, i) => im && { im, ...lot[i] }).filter(Boolean), D = disposer(ims.map((x) => x.im.naturalWidth / x.im.naturalHeight), LARGE, { haut: ims.length === 1 ? 520 : ims.length > 4 ? 380 : 400 }), legendes = ims.some((x) => x.legende && !x.ecrite) ? 44 : 0, rangees = new Set(D.cases.map((c) => c.y)).size;
       if (!cv) ouvrir();
       g.font = `400 32px ${B}`;
       const textes = k ? [] : (s.textes || []).filter((x) => !sous.has(x.texte)).map((x) => ({ ...x, l: couperLignes(g, x.texte, LARGE - 60, 8) })), corps = k || !s.texte ? [] : couperLignes(g, s.texte, LARGE, 9);
@@ -160,7 +160,7 @@ export async function fabriquerAlbum(a, { surPage } = {}) {
         D.cases.forEach((c, i) => {
           const rang = [...new Set(D.cases.map((z) => z.y))].indexOf(c.y), Y = y + c.y + rang * legendes, X = M + c.x;
           g.fillStyle = '#fff'; arrondi(g, X, Y, c.l, c.h, 16); g.fill(); couvrir(g, ims[i].im, X + 7, Y + 7, c.l - 14, c.h - 14, 11);
-          if (ims[i].legende) { let lx = X + 6; if (ims[i].couleur) { g.fillStyle = ims[i].couleur; g.beginPath(); g.arc(X + 15, Y + c.h + 24, 9, 0, 7); g.fill(); lx += 28; } g.font = `600 26px ${B}`; g.fillStyle = C.doux; g.fillText(couperLignes(g, ims[i].legende, c.l - 40, 1)[0] || '', lx, Y + c.h + 33); }
+          if (ims[i].legende && !ims[i].ecrite) { let lx = X + 6; if (ims[i].couleur) { g.fillStyle = ims[i].couleur; g.beginPath(); g.arc(X + 15, Y + c.h + 24, 9, 0, 7); g.fill(); lx += 28; } g.font = `600 26px ${B}`; g.fillStyle = C.doux; g.fillText(couperLignes(g, ims[i].legende, c.l - 40, 1)[0] || '', lx, Y + c.h + 33); }
         });
         y += hPhotos;
       }

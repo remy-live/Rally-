@@ -75,6 +75,12 @@ export function nouvelleEtape(P, champs = {}) {
     reussite: '', explication: '', passage: 5, scenario: null, secrete: false, note: '', noteVoix: null, ...champs,
   };
 }
+/* Donner son endroit à une étape. Si rien ne l'ouvrait encore, c'est d'être sur place qui l'ouvre. */
+export function situerEtape(e, p, plus = {}) {
+  if (!e.position && !e.deblocage.qr && !e.deblocage.mot) e.deblocage.position = true;
+  e.position = { lat: p.lat, lon: p.lon, rayon: e.position?.rayon || 25, ...plus };
+  return e;
+}
 /* Une anecdote, une photo ou un son qui s'ouvre quand on passe à côté : ni point, ni obligation */
 export const nouvelleSurprise = (champs = {}) => ({ id: identifiant(6), nom: '', texte: '', position: null, image: null, son: null, lien: '', visible: false, ...champs });
 export const nouveauMedia = (type, champs = {}) => ({ id: identifiant(6), type, media: null, moment: 'consigne', effet: 'aucun', debut: 0, fin: 0, texte: '', url: '', animation: 'coffre', auto: true, ...champs });

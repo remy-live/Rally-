@@ -1,6 +1,7 @@
 /* Les quêtes annexes : à côté du parcours, quand on veut. Chacune a son fichier, chargé au besoin. */
 export const QUETES = {
-  calembour: { nom: 'Calembour', icone: 'quote', juge: 'preuve', aide: 'Un jeu de mots avec une enseigne ou un nom de rue', depart: { nom: 'Le calembour', consigne: 'Trouvez une enseigne ou un nom de rue, et faites-en un jeu de mots.' } },
+  calembour: { nom: 'Calembour', icone: 'quote', juge: 'preuve', aide: 'Un jeu de mots écrit sur la photo : panneau, enseigne, rue', depart: { nom: 'Le calembour', consigne: 'Trouvez une enseigne ou un nom de rue, et faites-en un jeu de mots.' } },
+  alphabet: { nom: 'Mot en photos', icone: 'a-large-small', juge: 'preuve', aide: 'Des choses qui ressemblent à des lettres', depart: { nom: 'Le mot du décor', consigne: 'Écrivez un mot avec ce qui vous entoure : une échelle fait un H, une roue fait un O. Une photo par lettre, sans tricher avec une vraie lettre.' } },
   rebus: { nom: 'Rébus photo', icone: 'images', juge: 'preuve', aide: 'Un chat, puis un pot : « chapeau »', depart: { nom: 'Le rébus', consigne: 'Faites deviner un mot avec des photos prises en route : un chat, puis un pot, et voilà « chapeau ».' } },
   acrostiche: { nom: 'Acrostiche photo', icone: 'type', juge: 'preuve', aide: 'Une photo pour chaque lettre d’un mot', depart: { nom: 'L’acrostiche', consigne: 'Pour chaque lettre, photographiez une chose dont le nom commence par elle.' } },
   phrase: { nom: 'Phrase imposée', icone: 'message-circle', juge: 'preuve', aide: 'Une phrase avec trois mots lus en route', depart: { nom: 'La phrase folle', consigne: 'Écrivez une phrase qui contient tous ces mots.' } },
@@ -12,6 +13,11 @@ export const QUETES = {
 
 /* Des idées toutes prêtes, à choisir d'un clic dans l'Atelier */
 export const IDEES = [
+  { type: 'calembour', nom: 'Le panneau de la ville', consigne: 'Photographiez-vous devant le panneau d’entrée de la ville, et écrivez un jeu de mots avec son nom. À Bernay : « Je me suis fait Bernay ! »', face: 'avant' },
+  { type: 'alphabet', nom: 'Le mot du décor', consigne: 'Écrivez un mot avec ce qui vous entoure : une échelle fait un H, une roue fait un O. Une photo par lettre, sans tricher avec une vraie lettre.', mot: '' },
+  { type: 'alphabet', nom: 'Le nom de la ville', consigne: 'Écrivez le nom de la ville, ou son début, avec des choses qui ressemblent à des lettres.', mot: '' },
+  { type: 'alphabet', nom: 'Le mot en chair et en os', consigne: 'Cette fois, les lettres, c’est vous : formez-les avec vos bras, vos jambes, et à plusieurs s’il le faut.', mot: 'FETE' },
+  { type: 'calembour', nom: 'La rue porte bien son nom', consigne: 'Jouez la scène que le nom de la rue vous inspire, photographiez-la avec la plaque, et ajoutez votre mot.', face: 'arriere' },
   { type: 'calembour', nom: 'La boutique imaginaire', consigne: 'Inventez un nom de boutique en jouant sur les mots, à partir d’une enseigne vue en route.' },
   { type: 'calembour', nom: 'Le sosie de façade', consigne: 'Trouvez une maison qui a une tête (deux fenêtres et une porte…) et donnez-lui un nom.' },
   { type: 'rebus', nom: 'Le rébus du quartier', consigne: 'Faites deviner le nom d’une rue ou d’un lieu avec des photos.' },

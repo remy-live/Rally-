@@ -24,7 +24,7 @@ export function outilTrace(A, { carte, L, zone, terrain, surMode }) {
   zone.append(pastille, barre);
 
   const lignes = () => troncons(T());
-  const enregistrer = (l, origine) => projet.changer((P) => { P.trace = l.length ? { l: l.map(encoder), origine: origine || P.trace?.origine || 'main', montrer: P.trace?.montrer !== false } : null; });
+  const enregistrer = (l, origine) => projet.changer((P) => { P.trace = l.length ? { l: l.map(encoder), origine: origine || (P.trace?.origine === 'auto' ? 'main' : P.trace?.origine) || 'main', montrer: P.trace?.montrer !== false } : null; });
 
   /* ---------- Dessin ---------- */
   const donnees = () => ({ type: 'FeatureCollection', features: lignes().map((l) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l.map((p) => [p.lon, p.lat]) } })) });
@@ -159,5 +159,5 @@ export function outilTrace(A, { carte, L, zone, terrain, surMode }) {
   }
   carte.on('style.load', dessiner);
   dessiner();
-  return { dessiner, toucher, ouvrir, get mode() { return mode; } };
+  return { dessiner, toucher, ouvrir, arreter: () => editer(false), get mode() { return mode; } };
 }

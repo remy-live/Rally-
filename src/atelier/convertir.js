@@ -20,6 +20,8 @@ export function versFacons(e, image = null) {
   if (e.t === 'trouver') return [f('trouver', 10, { image, geste: e.geste || 'toucher', cibles: structuredClone(e.cibles || []) })];
   if (e.t === 'cadenas') return [f('cadenas', 10, { code: e.code || '' })];
   if (e.t === 'photo') return [f('photo', 10, { face: 'arriere', nombre: 1, legende: false, validation: 'honneur' })];
+  if (e.t === 'legende') return [f('legende', 10, { face: e.face || 'avant', amorce: '', validation: 'vote' })];
+  if (e.t === 'alphabet') return [f('alphabet', 15, { mot: e.mot || '', validation: 'vote' })];
   if (e.t === 'dessin') return [f('dessin', 10, { image: null, validation: 'vote' })];
   if (e.t === 'texte') return [f('texte', 10, { max: 140, validation: 'vote' })];
   return [f('libre', 10, { bonnes: [''], tolerance: true })];
@@ -44,7 +46,8 @@ export function depuisEtape(e) {
   else if (m.type === 'estimation') Object.assign(r, { t: 'estimation', r: nombre(m.bonne) ?? undefined, u: m.unite, marge: m.marge });
   else if (m.type === 'ordre') Object.assign(r, { t: 'ordre', p: m.elements.filter((x) => x.trim()) });
   else if (m.type === 'cadenas') Object.assign(r, { t: 'cadenas', code: m.code });
-  else if (['photo', 'dessin', 'texte'].includes(m.type)) r.t = m.type;
+  else if (m.type === 'alphabet') Object.assign(r, { t: 'alphabet', mot: m.mot || undefined });
+  else if (['photo', 'dessin', 'texte', 'legende'].includes(m.type)) r.t = m.type;
   else r.t = 'libre';
   return r;
 }

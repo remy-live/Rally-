@@ -39,7 +39,9 @@ npm run preparer   # avant chaque mise en ligne
 | `demo` | Le rallye de démonstration |
 | `outils` | Serveur local, préparation, script Google pour les photos |
 
-« Proposer un rallye » : `src/services/osm.js` relève les lieux autour d'un point, `src/atelier/composer.js` reconnaît leur type, choisit une boucle et y pose des énigmes de `donnees/banque.json` (champs `lieu` et `role` : `aller`, `jouer`, `observer`). Ajouter un type de lieu : une ligne dans `donnees/lieux.js`, une dans `genreDe`, et au moins une énigme par rôle ; un test le vérifie.
+« Proposer un rallye » : `src/services/osm.js` relève les lieux autour d'un point, `src/atelier/composer.js` reconnaît leur type, choisit une boucle et y pose des énigmes de `donnees/banque.json` (champs `lieu` et `role` : `aller`, `jouer`, `observer`). `questions-lieu.js` y ajoute des questions sur le lieu lui-même : une inscription à compléter, la personne représentée, l'artiste, la date, la hauteur.. Ajouter un type de lieu : une ligne dans `donnees/lieux.js`, une dans `genreDe`, et au moins une énigme par rôle ; un test le vérifie.
+
+Dessiner son parcours : `src/atelier/pose.js` pose les étapes à la suite, refait le tracé tant qu'il est à lui (`origine: 'auto'`), puis `remplir.js` y met des énigmes. `reconnaissance.js` accompagne la vérification à pied.
 
 Ajouter une épreuve : un fichier dans `src/epreuves`, une ligne dans `src/epreuves/catalogue.js`. Un texte vu par les joueurs passe par `t('…')` et demande sa version anglaise dans `src/noyau/langue-en.js` ; un test le vérifie.
 
@@ -50,7 +52,7 @@ Ajouter une épreuve : un fichier dans `src/epreuves`, une ligne dans `src/epreu
 - **Le chemin parcouru** et l'endroit où une photo a été prise restent toujours dans le téléphone, l'album en PDF aussi.
 - **Une photo libre** (le bouton appareil photo de la carte) ne part chez l'organisateur que si l'équipe le demande.
 - **« Proposer un rallye »** envoie le point de départ choisi à Overpass, Wikipédia, Photon ou l'IGN.
-- **Le tracé à suivre** : l'Atelier envoie la position des étapes au service d'itinéraires, seulement quand le créateur demande « Par les chemins ».
+- **Le tracé à suivre** : l'Atelier envoie la position des étapes au service d'itinéraires quand le créateur dessine son parcours sur la carte, ou demande « Par les chemins ».
 - **Les photos** restent dans le téléphone en classe et dans les rallyes publics. Pour une fête, elles vont à l'organisateur, chiffrées.
 - **Le direct** passe par [ntfy.sh](https://ntfy.sh), qui ne voit que des messages chiffrés.
 - **Le jeton GitHub** du créateur reste dans ses appareils.

@@ -14,7 +14,7 @@ export async function albumEquipe(jeu) {
 }
 async function donnees(jeu, b, l, photo) {
   const { P, partie } = jeu, d = jeu.gps.parcouru(), dehors = d >= 40, trouvees = surprisesTrouvees(jeu), adresse = (x) => jeu.album.adresse(x.id);
-  const textesDe = (o, ref) => (partie.preuves || []).filter((x) => x.o === o && x.ref === ref && x.texte).map((x) => ({ texte: x.texte })), de = async (o, ref) => (await Promise.all(l.filter((x) => x.o === o && x.ref === ref).map(async (x) => ({ url: await adresse(x), legende: x.legende || '' })))).filter((x) => x.url);
+  const textesDe = (o, ref) => (partie.preuves || []).filter((x) => x.o === o && x.ref === ref && x.texte).map((x) => ({ texte: x.texte })), de = async (o, ref) => (await Promise.all(l.filter((x) => x.o === o && x.ref === ref).map(async (x) => ({ url: await adresse(x), legende: x.legende || '', ecrite: x.type === 'affiche' })))).filter((x) => x.url);
   const ordre = [...partie.ordre, ...Object.keys(partie.etapes).filter((id) => !partie.ordre.includes(id) && jeu.finie(id))], sections = [];
   for (const id of ordre) {
     const e = M.etapeDe(P, id), s = partie.etapes[id];

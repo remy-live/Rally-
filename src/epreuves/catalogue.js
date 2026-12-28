@@ -14,6 +14,8 @@ export const EPREUVES = {
   cap: { nom: 'Cap et distance', icone: 'compass', groupe: 'Trouver un endroit', aide: '« 40 m vers le nord-est »', juge: 'auto', lieu: true },
   qr: { nom: 'QR à trouver', icone: 'scan-qr-code', groupe: 'Trouver un endroit', aide: 'Un QR caché prouve qu’on est passé', juge: 'auto' },
   photo: { nom: 'Photo défi', icone: 'camera', groupe: 'Créer', aide: '« La plus belle grimace », « un angle droit »', juge: 'preuve' },
+  legende: { nom: 'Photo et jeu de mots', icone: 'message-square-quote', groupe: 'Créer', aide: 'Devant le panneau : « Je me suis fait Bernay ! »', juge: 'preuve', depart: 'Photographiez-vous devant le panneau de la ville, et écrivez un jeu de mots avec son nom. À Bernay : « Je me suis fait Bernay ! »' },
+  alphabet: { nom: 'Mot en photos', icone: 'a-large-small', groupe: 'Créer', aide: 'Une échelle fait un H, une roue fait un O…', juge: 'preuve', depart: 'Écrivez un mot avec le décor : pour chaque lettre, photographiez quelque chose qui lui ressemble. Une échelle fait un H, une roue fait un O.' },
   refaire: { nom: 'Photo à refaire', icone: 'layers', groupe: 'Créer', aide: 'L’originale apparaît en transparence', juge: 'preuve' },
   dessin: { nom: 'Dessin', icone: 'brush', groupe: 'Créer', aide: 'Au doigt, sur fond blanc ou sur une photo', juge: 'preuve' },
   texte: { nom: 'Texte à inventer', icone: 'quote', groupe: 'Créer', aide: 'Un slogan, une phrase, un jeu de mots', juge: 'preuve' },

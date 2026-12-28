@@ -264,6 +264,15 @@ function reussite(jeu, zone, e, s) {
   zone.append(...bilan.map((x) => h('p', { class: 'note' }, icone('ruler', 20), x)));
   if (gagne && e.reussite) zone.append(h('div', { class: 'consigne' }, boutonLire(e.reussite), texteRiche(e.reussite)));
   if (gagne) zone.append(...mediasDe(jeu, e, 'reussite'));
+  // Une image fabriquée par l'équipe : on la montre, et elle s'envoie
+  const oeuvre = h('div', { class: 'oeuvre', hidden: true });
+  zone.append(oeuvre);
+  if (gagne && e.repondre.some((m) => ['legende', 'alphabet'].includes(m.type))) jeu.album.toutes().then(async (l) => {
+    const x = l.filter((y) => y.o === 'e' && y.ref === e.id && y.type === 'affiche').pop(), u = x && (await jeu.album.adresse(x.id));
+    if (!u || !zone.isConnected) return;
+    oeuvre.append(h('button', { type: 'button', 'aria-label': t('Agrandir la photo'), onclick: () => agrandir(u, x.legende) }, h('img', { src: u, alt: x.legende || '' })), P.reglage === 'classe' ? '' : bouton(t('L’envoyer à quelqu’un'), { icone: 'share-2', classe: 'secondaire petit', onclick: () => donnerFichiers([new File([x.donnees], `${nomFichier(x.legende || P.titre)}.jpg`, { type: x.mime })], x.legende || P.titre) }));
+    oeuvre.hidden = false;
+  }).catch(() => {});
   if (!gagne) { const r = h('div', { class: 'note' }, icone('key-round', 20), h('span', t('La réponse…'))); zone.append(r); solutionDe(P, e).then((x) => { r.lastChild.textContent = x ? t('La réponse : {r}', { r: x }) : t('Pas de réponse à montrer.'); }); }
   if (M.recompensee(e, s.etat)) {
     const dons = [rec.objet?.nom && [rec.objet.emoji || '🎁', t('Dans le sac : {o}', { o: rec.objet.nom })], rec.morceau && ['🧩', t('Un morceau du code : {m}', { m: rec.morceau })], rec.lettre && ['🔤', t('Une lettre : {l}', { l: rec.lettre.toUpperCase() })], rec.indice && ['🗝️', rec.indice]].filter(Boolean);

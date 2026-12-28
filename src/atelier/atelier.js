@@ -1,7 +1,7 @@
 /* L'Atelier : la liste des rallyes, puis l'éditeur (étapes, carte, quêtes, fin, réglages), sur téléphone comme sur ordinateur. */
 import { h, $, icone, bouton, message, menu, dialogue, confirmer, surveillerErreurs, identifiant, attendre } from '../noyau/dom.js';
 import { lireTout, lire, proteger, enMemoire, local } from '../noyau/stockage.js';
-import { REGLAGES, nouveauParcours, nouvelleEtape, nouvelleSurprise } from '../noyau/format.js';
+import { REGLAGES, nouvelleEtape, nouvelleSurprise, situerEtape } from '../noyau/format.js';
 import { logo, repere } from '../noyau/dessins.js';
 import { quand, poidsTexte } from '../noyau/texte.js';
 import { estTelephone, estIphone, estInstallee, lireFragment, adressesParcours } from '../noyau/liens.js';
@@ -13,12 +13,14 @@ import { retourGoogle } from '../services/drive.js';
 import { situer, resume } from '../services/lieux.js';
 import { telechargerDepuis } from '../jeu/chargement.js';
 import { ouvrirProjet, creerProjet, supprimerProjet, dupliquerProjet, menageMedias } from './projet.js';
-import { MODELES, fabriquerModele } from './modeles.js';
+import { choixCreation, FACONS } from './nouveau.js';
 import { proposerRallye } from './proposer.js';
 import { ficheEtape } from './fiche.js';
 import { rubriqueQuetes, rubriqueFin, rubriqueReglages } from './rubriques.js';
 import { rubriqueStyle } from './style.js';
 import { carteEditeur, choisirPoint } from './carte.js';
+import { sansPlace } from './pose.js';
+import { reconnaissance } from './reconnaissance.js';
 import { modeTerrain, trier, garderTrace } from './terrain.js';
 import { ouvrirBanque, rangerEtape } from './banque.js';
 import { importerFichierRallye, adopter, placerQuiz, collerDansRallye, ouvrirQuizDansRallye } from './importer.js';
@@ -63,10 +65,10 @@ async function listeRallyes() {
   page.className = 'page-liste';
   page.replaceChildren(h('header', { class: 'barre' }, h('a', { class: 'marque', href: './' }, logo(34), 'Atelier'), compte),
     h('main', { class: 'liste' },
-      h('div', { class: 'liste-tete' }, h('h1', l.length ? 'Mes rallyes' : 'Votre premier rallye'), !l.length && h('p', 'Partez d’un modèle, d’une page blanche, ou sortez : photographiez les lieux en marchant, chaque photo devient une étape.')),
-      h('div', { class: 'rang' }, bouton('Nouveau rallye', { icone: 'plus', onclick: nouveau }), bouton('Ouvrir un fichier', { icone: 'folder-open', classe: 'secondaire', onclick: () => importerFichierRallye(async (id, quiz) => { aller(id); if (quiz) { for (let i = 0; i < 60 && A?.projet?.id !== id; i++) await attendre(50); if (A?.projet?.id === id) placerQuiz(A, quiz); } }) })),
-      !l.length && boutonProposer(proposer),
-      l.length ? h('ul', { class: 'rallyes' }, l.map(carteRallye)) : h('div', { class: 'reglages accueil-reglages' }, Object.entries(REGLAGES).map(([k, r]) => h('button', { type: 'button', onclick: () => creer(nouveauParcours(k)) }, icone(r.icone, 30), h('b', r.nom), h('small', r.resume)))),
+      h('div', { class: 'liste-tete' }, h('h1', l.length ? 'Mes rallyes' : 'Votre premier rallye')),
+      !l.length && choixCreation({ creer, proposer }),
+      h('div', { class: 'rang' }, l.length > 0 && bouton('Nouveau rallye', { icone: 'plus', onclick: nouveau }), bouton('Ouvrir un fichier', { icone: 'folder-open', classe: 'secondaire', onclick: () => importerFichierRallye(async (id, quiz) => { aller(id); if (quiz) { for (let i = 0; i < 60 && A?.projet?.id !== id; i++) await attendre(50); if (A?.projet?.id === id) placerQuiz(A, quiz); } }) })),
+      l.length > 0 && h('ul', { class: 'rallyes' }, l.map(carteRallye)),
       s.etat === 'aucun' && l.length > 0 && h('p', { class: 'note' }, icone('cloud-off', 20), h('span', 'Vos rallyes ne sont que dans cet appareil. ', h('button', { type: 'button', class: 'lien', onclick: () => ouvrirComptes(() => listeRallyes()) }, 'Les retrouver partout'))),
       estIphone() && !estInstallee() && l.length > 0 && h('p', { class: 'note' }, icone('smartphone', 20), 'Sur iPhone, ajoutez l’Atelier à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil ») : Safari peut effacer les données d’un site oublié pendant une semaine.'),
       enMemoire && h('p', { class: 'note' }, icone('triangle-alert', 20), 'Ce navigateur refuse de garder des données (navigation privée ?). Rien ne sera conservé.')));
@@ -83,15 +85,16 @@ function carteRallye(b) {
     ]) }));
 }
 /* Une promenade composée toute seule, autour d'un point */
-async function proposer() {
-  const P = await proposerRallye();
+async function proposer(pour) {
+  const P = await proposerRallye({ publicVise: { fete: 'amis', classe: 'classe', balade: 'famille' }[pour] });
   if (!P) return;
   await creer(P);
   message('Voilà une base. Il reste à la faire à pied : chaque étape dit quoi vérifier.', { type: 'succes', duree: 6500 });
 }
-const boutonProposer = (faire) => h('button', { type: 'button', class: 'choix-proposer', onclick: faire }, icone('wand-sparkles', 30), h('span', h('b', 'Proposer un rallye'), h('small', 'Un lieu, une durée, un public : l’Atelier trouve les étapes, le chemin et les énigmes')));
-const nouveau = () => dialogue({ titre: 'Nouveau rallye', large: true, boutons: [], corps: (fermer) => [boutonProposer(() => { fermer(); proposer(); }), h('h3', { class: 'espace' }, 'Page blanche'), h('div', { class: 'reglages' }, Object.entries(REGLAGES).map(([k, r]) => h('button', { type: 'button', onclick: () => { fermer(); creer(nouveauParcours(k)); } }, icone(r.icone, 26), h('b', r.nom), h('small', r.resume)))), h('h3', { class: 'espace' }, 'Modèles prêts'), h('div', { class: 'reglages' }, Object.entries(MODELES).map(([k, m]) => h('button', { type: 'button', onclick: () => { fermer(); creer(fabriquerModele(k)); } }, icone(m.icone, 26), h('b', m.nom), h('small', m.aide))))] });
-async function creer(P) { P.auteur = local.lire('auteur') || ''; const id = await creerProjet(P); proteger(); aller(id); }
+const nouveau = () => dialogue({ titre: 'Nouveau rallye', large: true, boutons: [], corps: (fermer) => choixCreation({ creer, proposer, avant: () => fermer() }) });
+/* facon : ce qu'on fait dès l'ouverture (dessiner sur la carte, sortir marcher…) */
+let debut = null;
+async function creer(P, facon = '') { P.auteur = local.lire('auteur') || ''; const id = await creerProjet(P); proteger(); debut = { id, facon }; aller(id); }
 
 /* Un lien « Copier » : on vérifie le code, puis tout devient un nouveau brouillon */
 async function recevoirCopie(f) {
@@ -121,10 +124,12 @@ async function ouvrirEditeur(id) {
   let carte = null, carteEnCours = null;
   A = {
     projet, vue: { section: 'etapes', etape: large.matches ? projet.P.etapes[0]?.id || null : null, quete: null },
-    dessiner, ouvrirEtape, enleverEtape, ajouterEtape, ajouterSurprise, ouvrirSurprise, tester, allerAuProbleme, accepterDepot,
+    dessiner, ouvrirEtape, enleverEtape, ajouterEtape, poserEtape, versEtapes, nomsDeRue: new Map(), cadrerCarte: () => carte?.cadrer(),
+    surPose: (oui) => corps.classList.toggle('pose', oui), // sur ordinateur, la carte prend alors toute la place
+    ajouterSurprise, ouvrirSurprise, tester, allerAuProbleme, accepterDepot,
     deplacerSurprise(sid, p) { projet.changer((P) => { const s = P.surprises.find((x) => x.id === sid); s.position = { ...p, rayon: s.position?.rayon || 30 }; }); dessiner(); message('Surprise déplacée.', { type: 'succes', duree: 1800 }); },
     banque: (e) => ouvrirBanque(A, e), rangerDansBanque: rangerEtape,
-    deplacer(eid, p) { projet.changer(() => { const e = projet.etape(eid); e.position = { lat: p.lat, lon: p.lon, rayon: e.position?.rayon || 25 }; }); dessiner(); message('Étape déplacée.', { type: 'succes', duree: 1800 }); },
+    deplacer(eid, p) { projet.changer(() => situerEtape(projet.etape(eid), p)); dessiner(); message('Étape déplacée.', { type: 'succes', duree: 1800 }); },
     placer: (depart, titre) => choisirPoint({ depart, titre, centre: projet.P.etapes.map((e) => e.position).filter(Boolean).pop() || projet.P.options.rendezVous?.position || dernierePosition(), autres: projet.P.etapes.map((e, i) => e.position && { ...e.position, n: i + 1 }).filter(Boolean) }),
     terrain: () => terrain(),
     async positionDePhoto() { /* la position d'une photo importée est posée par accepterDepot et depuisPhotos */ },
@@ -169,22 +174,45 @@ async function ouvrirEditeur(id) {
   /* ---------- La liste des étapes ---------- */
   function dessinerListe() {
     const P = projet.P, ol = h('ol', { class: 'etapes' }, P.etapes.map((e, i) => {
-      const alerte = !e.position && e.deblocage.position && !e.deblocage.qr && !e.deblocage.mot && !['lieu', 'chaud', 'cap'].includes(e.repondre[0]?.type);
+      const alerte = sansPlace(e);
       return h('li', { class: [A.vue.etape === e.id && 'ouverte', e.secrete && 'secrete'], dataset: { id: e.id } }, h('span', { class: 'poignee', 'aria-hidden': 'true' }, icone('grip-vertical', 18)), h('button', { type: 'button', onclick: () => ouvrirEtape(e.id) }, repere(i + 1, 36), e.photo ? h('span', { class: 'mini' }, vignette(projet, e.photo)) : h('span', { class: 'mini' }, icone('image', 20)), h('span', { class: 'etape-nom' }, h('b', e.nom || 'Sans nom'), h('small', e.repondre.length ? e.repondre.map((m) => EPREUVES[m.type]?.nom).join(e.enchainer ? ' + ' : ' ou ') : 'Pas d’épreuve')), alerte ? icone('map-pin-off', 18, 'alerte') : e.averifier && icone('eye', 18, 'alerte voir')));
     }));
+    const aVoir = P.etapes.filter((e) => e.averifier).length;
     rangement(ol, (de, vers) => { projet.changer((p) => p.etapes.splice(vers, 0, p.etapes.splice(de, 1)[0])); dessiner(); });
     liste.replaceChildren(h('div', { class: 'volet-tete' }, h('h2', `${P.etapes.length || 'Aucune'} étape${P.etapes.length > 1 ? 's' : ''}`), bouton('Ajouter', { icone: 'plus', classe: 'petit', onclick: menuAjouter })),
-      estTelephone() || !P.etapes.length ? h('button', { type: 'button', class: 'terrain-bouton', onclick: terrain }, icone('footprints', 28), h('span', h('b', 'Sur le terrain'), h('small', 'Marchez, photographiez : chaque photo devient une étape'))) : '',
-      P.etapes.length ? ol : h('p', { class: 'aide' }, 'Ajoutez une étape avec une photo, un clic sur la carte ou une recherche de lieu. Vous pouvez aussi glisser vos photos ici : elles se placent toutes seules si elles contiennent leur position.'),
+      estTelephone() && P.etapes.length && dehors() && !aVoir ? h('button', { type: 'button', class: 'terrain-bouton', onclick: terrain }, icone('footprints', 28), h('span', h('b', 'Sur le terrain'), h('small', 'Marchez, photographiez : chaque photo devient une étape'))) : '',
+      aVoir ? h('button', { type: 'button', class: 'terrain-bouton reco-bouton', onclick: () => reconnaissance(A) }, icone('eye', 28), h('span', h('b', 'Faire la reconnaissance'), h('small', `${aVoir} étape${aVoir > 1 ? 's' : ''} que personne n’a encore vue${aVoir > 1 ? 's' : ''}. Allez-y une fois avant les joueurs.`))) : '',
+      P.etapes.length ? ol : premieres(),
       P.etapes.length ? h('div', { class: 'rang sans-bureau' }, bouton('Tester', { icone: 'play', classe: 'secondaire', onclick: () => tester() }), bouton(P.publication ? 'Partager' : 'Publier', { icone: P.publication ? 'share-2' : 'send', onclick: () => bPublier.click() })) : '',
       P.corbeille.length ? h('button', { type: 'button', class: 'lien', onclick: corbeille }, `Corbeille (${P.corbeille.length})`) : '');
   }
+  /* Le GPS sert-il dans ce rallye ? Sans lui, inutile d'envoyer vers la carte */
+  const dehors = () => projet.P.options.deblocage.position || projet.P.etapes.some((e) => e.position);
+  /* Un parcours vide : les façons de le remplir, en grand */
+  function premieres() {
+    const gros = (k, faire, premier) => h('button', { type: 'button', class: ['voie', premier && 'premiere'], dataset: { voie: k }, onclick: faire }, icone(FACONS[k].icone, 30), h('span', h('b', k === 'carte' ? 'Dessiner le parcours sur la carte' : 'Le créer en marchant'), h('small', FACONS[k].aide)), icone('chevron-right', 22));
+    return h('div', { class: 'premieres' }, dehors()
+      ? h('div', { class: 'voies' }, gros('carte', dessinerParcours, true), gros('terrain', terrain))
+      : h('p', { class: 'aide' }, 'Ici, pas de carte : chaque étape s’ouvre avec un QR à cacher sur place. Créez vos étapes l’une après l’autre, l’Atelier imprimera les QR.'),
+    h('div', { class: 'rang' }, bouton(dehors() ? 'Autrement' : 'Ajouter une étape', { icone: 'plus', classe: dehors() ? 'secondaire' : '', onclick: dehors() ? menuAjouter : () => ajouterEtape({}) }), !dehors() && bouton('Depuis la banque', { icone: 'library', classe: 'secondaire', onclick: () => ouvrirBanque(A) })),
+    h('p', { class: 'aide' }, 'Vous avez déjà des photos ? ', h('button', { type: 'button', class: 'lien', onclick: async () => depuisPhotos(await choisirFichiers({ accept: 'image/*,.heic', multiple: true })) }, 'Choisissez-les'), ' : elles se placent toutes seules si elles contiennent leur position.'));
+  }
+  /* La carte, prête à recevoir les étapes l'une après l'autre */
+  async function dessinerParcours() {
+    A.vue.section = large.matches ? 'etapes' : 'carte';
+    A.vue.etape = null;
+    dessiner();
+    if (!large.matches) scrollTo(0, 0);
+    await dessinerCarte();
+    if (A === moi) carte?.poser(true);
+  }
+  function versEtapes() { A.vue.section = 'etapes'; A.vue.etape = large.matches ? projet.P.etapes[0]?.id || null : null; dessiner(); scrollTo(0, 0); }
   function menuAjouter() {
     menu('Ajouter une étape', [
-      { icone: 'camera', texte: 'Sur le terrain', aide: 'Photo et position, l’une après l’autre', faire: terrain },
+      { icone: 'map-pin-plus', texte: 'Sur la carte', aide: 'Touchez les endroits l’un après l’autre', faire: dessinerParcours },
+      { icone: 'footprints', texte: 'En marchant', aide: 'Photo et position, l’une après l’autre', faire: terrain },
       { icone: 'images', texte: 'Depuis des photos', aide: 'Placées seules si elles contiennent leur position', faire: async () => depuisPhotos(await choisirFichiers({ accept: 'image/*,.heic', multiple: true })) },
-      { icone: 'map-pin-plus', texte: 'Un lieu sur la carte', faire: async () => { const p = await A.placer(null, 'Où est cette étape ?'); if (p) ajouterEtape({ nom: p.nom || '', lieu: p.lieu || '', position: { lat: p.lat, lon: p.lon, rayon: 25 } }); } },
-      { icone: 'plus', texte: 'Une étape vide', aide: 'Sans lieu, à compléter', faire: () => ajouterEtape({}) },
+      { icone: 'plus', texte: 'Une étape vide', aide: 'Sans lieu, à compléter', faire: () => ajouterEtape(projet.P.options.deblocage.position ? { deblocage: { position: false, qr: false, mot: false } } : {}) },
       { icone: 'library', texte: 'Depuis la banque d’énigmes', aide: 'Par type de lieu, ou à jouer partout', faire: () => ouvrirBanque(A) },
       { icone: 'table', texte: 'Coller une liste de questions', faire: () => collerDansRallye(A) },
       { icone: 'file-up', texte: 'Depuis un quiz', aide: 'Un quiz exporté, en .json ou .zip', faire: () => ouvrirQuizDansRallye(A) },
@@ -217,6 +245,7 @@ async function ouvrirEditeur(id) {
     fiche.scrollTop = 0;
     if (!large.matches) scrollTo(0, 0);
     const e = projet.etape(eid);
+    carte?.poser(false); // une fiche ouverte : on ne pose plus d'étapes à la suite
     if (e?.position) carte?.montrer(e.position);
     if (epreuve) setTimeout(() => fiche.querySelectorAll('.section')[1]?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
   }
@@ -225,9 +254,21 @@ async function ouvrirEditeur(id) {
     projet.changer((P) => { e = nouvelleEtape(P, champs); const k = P.etapes.findIndex((x) => x.id === A.vue.etape); P.etapes.splice(champs.position && k >= 0 && !P.etapes[k].position ? k : P.etapes.length, 0, e); });
     ouvrirEtape(e.id);
     // Un nom de lieu, et l'anecdote de l'article, à relire
-    if (e.position && !e.nom) situer(e.position).then((s) => { const x = projet.etape(e.id); if (s && x && !x.nom && A === moi) { projet.noter(() => { x.nom = s.nom || s.rue || ''; x.lieu = s.ville; }); if (A.vue.etape === e.id) dessiner(); else dessinerListe(); } }).catch(() => {});
+    nommer(e);
     if (wiki) resume(wiki).then((r) => { const x = projet.etape(e.id); if (r && x && !x.explication && A === moi) { projet.noter(() => { x.explication = r.texte; x.note = `${x.note ? x.note + '\n' : ''}Texte tiré de Wikipédia (${r.url}), à réécrire avec vos mots.`; }); dessiner(); message('L’explication vient de Wikipédia : réécrivez-la avec vos mots.', { duree: 5000 }); } }).catch(() => {});
     return e.id;
+  }
+  function nommer(e) {
+    if (e.position && !e.nom) situer(e.position).then((s) => { const x = projet.etape(e.id); if (s && x && !x.nom && A === moi) { projet.noter(() => { x.nom = s.nom || s.rue || ''; x.lieu = s.ville; }); moi.nomsDeRue.set(e.id, x.nom); if (A.vue.etape === e.id && A.vue.section === 'etapes') dessiner(); else { dessinerListe(); carte?.actualiser(); } } }).catch(() => {});
+  }
+  /* Depuis la carte, à la suite des autres et sans la quitter */
+  function poserEtape(p, champs = {}, eid = null) {
+    let e;
+    if (eid) projet.changer(() => { e = situerEtape(projet.etape(eid), p); });
+    else projet.changer((P) => { e = nouvelleEtape(P, { ...champs, lieu: champs.nom || '', position: { lat: p.lat, lon: p.lon, rayon: 25 } }); e.deblocage = { ...e.deblocage, position: true }; P.etapes.push(e); });
+    dessinerListe();
+    carte?.actualiser();
+    nommer(e);
   }
   function ajouterSurprise(champs) { const s = nouvelleSurprise(champs); projet.changer((P) => P.surprises.push(s)); ouvrirSurprise(s.id); }
   function ouvrirSurprise(sid) {
@@ -321,6 +362,10 @@ async function ouvrirEditeur(id) {
   document.title = `${projet.P.titre || 'Sans titre'} · Atelier`;
   dessiner();
   lancerSynchro();
+  const facon = debut?.id === projet.id ? debut.facon : '';
+  debut = null;
+  if (facon === 'carte') dessinerParcours();
+  else if (facon === 'terrain') terrain();
 }
 
 demarrer(); // en dernier : tout ce qui précède doit être prêt

@@ -7,6 +7,7 @@ import { qrSvg } from '../noyau/qr.js';
 import { repere, logo } from '../noyau/dessins.js';
 import { habitDe, pileDe } from '../noyau/theme.js';
 import { EPREUVES, chargerEpreuve } from '../epreuves/catalogue.js';
+import { lettresDuMot } from '../epreuves/alphabet.js';
 import { QUETES, chargerQuete } from '../quetes/catalogue.js';
 import { pubDe, modifieDepuis } from '../atelier/publier.js';
 import { dureePrevue } from '../noyau/trace.js';
@@ -98,6 +99,8 @@ function reponsePapier(m) {
     case 'choix': return h('ul', m.propositions.filter((x) => x.trim()).map((x) => h('li', x)));
     case 'ordre': return [h('p', h('small', 'Numérotez dans l’ordre.')), h('ul', { class: 'numeros' }, m.elements.filter((x) => x.trim()).sort((a, b) => a.localeCompare(b, 'fr')).map((x) => h('li', x)))];
     case 'dessin': case 'photo': case 'refaire': return h('div', { class: 'carre' });
+    case 'legende': return [h('div', { class: 'carre' }), ligne()];
+    case 'alphabet': return [h('p', h('small', 'Dessinez ce qui vous a servi de lettre, une case par lettre :')), h('div', { class: 'cases-lettres' }, (lettresDuMot(m.mot || '').length ? lettresDuMot(m.mot) : Array(6).fill('')).map((x) => h('div', h('b', x))))];
     case 'texte': return [ligne(), ligne(), ligne()];
     case 'trouver': return h('p', h('small', 'Entourez votre réponse sur l’image.'));
     case 'qr': return [h('p', h('small', 'Le mot écrit sous le QR :')), ligne()];

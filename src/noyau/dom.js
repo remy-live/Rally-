@@ -76,9 +76,9 @@ export function texteRiche(texte, { liens = true } = {}) {
     const p = h('p');
     bloc.split('\n').forEach((ligne, i) => {
       if (i) p.append(h('br'));
-      if (!liens) return p.append(ligne);
+      if (!liens) return p.append(insecables(ligne));
       ligne.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/).forEach((bout, k) => {
-        p.append(k % 2 ? h('a', { href: bout, target: '_blank', rel: 'noopener noreferrer' }, bout.replace(/^https?:\/\/(www\.)?/, '')) : bout);
+        p.append(k % 2 ? h('a', { href: bout, target: '_blank', rel: 'noopener noreferrer' }, bout.replace(/^https?:\/\/(www\.)?/, '')) : insecables(bout));
       });
     });
     f.append(p);

@@ -7,7 +7,8 @@ import { nouvelleSurprise } from '../noyau/format.js';
 import { chargerCarte } from '../noyau/carte.js';
 import { autour } from '../services/osm.js';
 import { cheminsEntre } from '../services/chemins.js';
-import { situer, resume } from '../services/lieux.js';
+import { situer } from '../services/lieux.js';
+import { article, lireArticles, court } from './articles.js';
 import { GENRES } from '../../donnees/lieux.js';
 import { creerCarte, champRecherche, maPosition } from './carte.js';
 import { banqueFournie } from './banque.js';
@@ -16,9 +17,9 @@ import { PUBLICS, DUREES, STYLES, mesureDe, rayonDe, choisir, attribuer, fabriqu
 const chiffre = (e) => (e ? { choix: 'Question', libre: 'Question', ordre: 'À ranger', photo: 'Photo', dessin: 'Dessin', texte: 'À écrire', estimation: 'Estimation', cadenas: 'Code' }[e.t] || 'Épreuve' : 'À inventer');
 
 /* centre : où ouvrir la carte. Rend le parcours prêt à enregistrer, ou null. */
-export function proposerRallye({ centre = dernierePosition() } = {}) {
+export function proposerRallye({ centre = dernierePosition(), publicVise = 'famille' } = {}) {
   let carte = null, L = null, repere = null, marques = [], fini = false, tour = 0;
-  const V = { depart: null, duree: 60, publicVise: 'famille', style: 'melange', graine: 1 + Math.floor(Math.random() * 9999), lieux: null, choisis: [], chemins: null, idees: [], exclus: [], secours: false, sansCarte: false, vues: new Set() };
+  const V = { depart: null, duree: 60, publicVise, style: 'melange', graine: 1 + Math.floor(Math.random() * 9999), lieux: null, choisis: [], chemins: null, idees: [], exclus: [], secours: false, sansCarte: false, vues: new Set() };
   const promesse = dialogue({
     titre: 'Proposer un rallye', large: true, classe: 'proposer', boutons: [],
     corps: (fermer) => {
@@ -65,6 +66,9 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
           if (r.m && !fixes.length && (ecart > 1.22 || ecart < 0.75)) { const s = await relier(choisir({ ...base, detour })); if (moi !== tour || fini) return; if (s.m && Math.abs(s.m - cible) < Math.abs(r.m - cible)) r = s; }
           // Remplacer une étape ne touche pas aux questions des autres ; « Un autre » évite celles qu'on vient de voir
           const tenues = new Map(fixes.length ? V.choisis.map((x, i) => [x.id, V.idees[i]]) : []);
+          dire('Je lis ce qu’on sait de ces lieux…');
+          await lireArticles(r.l);
+          if (moi !== tour || fini) return;
           Object.assign(V, { choisis: r.l, chemins: r.c, idees: attribuer(r.l, banque, { ...V, evites: V.vues, tenues }) });
           V.idees.forEach((i) => [i.aller, i.jouer].forEach((e) => e && V.vues.add(e.q)));
           resultat(nombre);
@@ -134,7 +138,7 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
     const [ou, banque] = await Promise.all([situer(V.depart).catch(() => null), banqueFournie()]);
     const P = fabriquerRallye({ ...V, lieux: V.choisis, banque, ville: ou?.ville || '', rue: ou?.nom || ou?.rue || '' });
     const passants = enPassant(V.lieux.l, V.choisis, V.chemins?.flat());
-    const lire = (x) => (x.wiki ? resume(x.wiki).catch(() => null) : null);
+    const lire = (x) => (x.wiki ? article(x.wiki) : null);
     const [articles, autres] = await Promise.all([Promise.all(V.choisis.map(lire)), Promise.all(passants.map(lire))]);
     articles.forEach((a, i) => { if (!a) return; const e = P.etapes[i]; e.explication = [e.explication, `${court(a.texte, 420)} (Wikipédia)`].filter(Boolean).join('\n\n'); e.note += `\n\nL’explication vient de l’article ${a.url} : relisez-la, et réécrivez-la avec vos mots.`; });
     autres.forEach((a, i) => { const x = passants[i]; if (a) P.surprises.push(nouvelleSurprise({ nom: x.nom || GENRES[x.genre].nom, texte: `${court(a.texte, 320)} (Wikipédia)`, lien: a.url, position: { lat: x.lat, lon: x.lon, rayon: Math.max(30, GENRES[x.genre].rayon) } })); });
@@ -142,5 +146,3 @@ export function proposerRallye({ centre = dernierePosition() } = {}) {
   }
   return promesse;
 }
-/* Des phrases entières, sans dépasser */
-function court(t, max) { const p = t.replace(/\s*\([^()]*\)/g, (m) => (m.length > 40 ? '' : m)).match(/[^.!?]+(?:\.(?=\d)[^.!?]+)*[.!?]+(?:\s|$)|.+$/g) || [t]; let r = ''; for (const x of p) { if (r && (r + x).length > max) break; r += x; } return r.trim(); }

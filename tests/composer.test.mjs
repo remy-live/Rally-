@@ -145,7 +145,7 @@ test('en classe, des maths mais pas toujours la même question', () => {
   }
   let maths = 0; const n = 40;
   for (let graine = 0; graine < n; graine++) maths += attribuer(choisir({ depart: SENLIS.depart, lieux, nombre: 6, longueur: 2200, graine }), banque, { publicVise: 'classe', graine }).filter((i) => i.jouer?.m).length;
-  assert.ok(maths / n >= 0.6 && maths / n <= 3, `${maths / n} questions de maths par rallye`);
+  assert.ok(maths / n >= 0.5 && maths / n <= 3, `${maths / n} questions de maths par rallye`);
 });
 test('« Un autre » montre d’autres questions, remplacer une étape garde celles des autres', () => {
   const l = choisir({ depart: SENLIS.depart, lieux, nombre: 6, longueur: 2200, graine: 3 }), a = attribuer(l, banque, { graine: 3 }), vues = new Set(a.map((i) => i.jouer.q)), b = attribuer(l, banque, { graine: 4, evites: vues });

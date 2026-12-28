@@ -6,6 +6,7 @@ import { nouveauParcours, nouvelleEtape } from '../noyau/format.js';
 import { encoder, simplifier, surTrace } from '../noyau/trace.js';
 import { GENRES } from '../../donnees/lieux.js';
 import { poserEnigme } from './convertir.js';
+import { detailsDe, questionsDuLieu, SOURCES } from './questions-lieu.js';
 
 /* ---------- Reconnaître un lieu d'après ses étiquettes OpenStreetMap ---------- */
 const FERME = /^(no|private|permit|customers|military|residents|delivery|employees)$/;
@@ -35,6 +36,8 @@ export function genreDe(t) {
     case 'watermill': case 'windmill': case 'mill': return 'moulin';
     case 'bridge': return 'pont';
     case 'church': case 'chapel': return 'eglise';
+    // Une maison ancienne protégée : souvent la plus belle de la rue
+    case 'building': case 'house': if (demeure || (t.heritage && !t.amenity)) return demeure || 'demeure'; break;
     default:
   }
   switch (t.amenity) {
@@ -92,7 +95,7 @@ export function lieuxDepuis(elements, centre, rayon = Infinity) {
     const t = e.tags || {}, p = e.center || e, genre = genreDe(t);
     if (!genre || !Number.isFinite(p.lat) || (centre && distance(centre, p) > rayon * 1.05)) continue;
     const nom = nomDe(t), wiki = /^fr:/.test(t.wikipedia || '') ? t.wikipedia.slice(3) : '';
-    l.push({ id: `${(e.type || 'x')[0]}${e.id}`, genre, nom: nom.slice(0, 90), lat: p.lat, lon: p.lon, wiki, wikidata: /^Q\d+$/.test(t.wikidata || '') ? t.wikidata : '', interet: GENRES[genre].interet + (wiki || t.wikidata ? 0.8 : 0) + (nom ? 0.4 : 0) + (t.heritage ? 0.4 : 0) });
+    l.push({ id: `${(e.type || 'x')[0]}${e.id}`, genre, nom: nom.slice(0, 90), lat: p.lat, lon: p.lon, wiki, wikidata: /^Q\d+$/.test(t.wikidata || '') ? t.wikidata : '', details: detailsDe(t, nom), interet: GENRES[genre].interet + (wiki || t.wikidata ? 0.8 : 0) + (nom ? 0.4 : 0) + (t.heritage ? 0.4 : 0) });
   }
   return sansDoublons(l);
 }
@@ -161,7 +164,7 @@ export function choisir({ depart, lieux, nombre, longueur, graine = 1, fixes = [
 }
 
 /* ---------- Mettre une énigme devant chaque lieu ---------- */
-const FAMILLE = { photo: 'photo', dessin: 'creer', texte: 'creer' };
+const FAMILLE = { photo: 'photo', dessin: 'creer', texte: 'creer', legende: 'creer', alphabet: 'creer' };
 const famille = (e) => FAMILLE[e.t] || 'question';
 const enigmesDe = (banque, genre, role) => { const l = [genre, GENRES[genre].aussi].filter(Boolean); return banque.filter((e) => e.role === role && l.includes(e.lieu)); };
 /* « Mon tout est une petite église » ne mène qu'à une chapelle, et l'horloge du clocher qu'à un clocher */
@@ -183,6 +186,10 @@ export function attribuer(lieux, banque, { publicVise = 'famille', style = 'mela
     const aller = tirer(bons(enigmesDe(banque, x.genre, 'aller').filter((e) => convient(e, x))), (e) => (evites?.has(e.q) ? -1.5 : 0));
     if (aller) pris.add(aller.q);
     let jouer = tirer(bons(enigmesDe(banque, x.genre, 'jouer')), (e) => envie[famille(e)] - (famille(e) === avant && style === 'melange' ? 1.4 : 0) - (famille(e) === 'question' || (e.t === 'photo' && style === 'photos') ? 0 : 0.9 * (compte[e.t] || 0)) + (e.m && publicVise === 'classe' ? (maths > 0 ? 0.4 : -1) : 0) - (evites?.has(e.q) ? 1.5 : 0) - (e.m && publicVise === 'petits' ? 1 : 0));
+    // Une question sur ce lieu-ci vaut mieux qu'une question sur son genre
+    const propres = style === 'photos' ? [] : questionsDuLieu(x, { alea, petits: publicVise === 'petits' }).filter((e) => !pris.has(e.q));
+    if (propres.length && !(publicVise === 'classe' && jouer?.m) && !(style === 'melange' && avant === 'question' && alea() < 0.3)) jouer = tirer(propres, (e) => 1 - (compte[e.source] || 0) * 1.2 - (evites?.has(e.q) ? 1 : 0) - propres.indexOf(e) * 0.3);
+    if (jouer?.source) compte[jouer.source] = (compte[jouer.source] || 0) + 1;
     // Rien pour ce lieu à ce niveau : un défi qui se joue partout
     if (!jouer && !grave) jouer = tirer(banque.filter((e) => e.cat === 'Défis photo' && !pris.has(e.q)), () => 0);
     if (jouer?.m) maths--;
@@ -220,20 +227,20 @@ export function fabriquerRallye({ depart, lieux, chemins, banque, publicVise = '
   Object.assign(P.options, { deblocage: { position: true, qr: false, mot: false }, rendezVous: { texte: rue ? `Le départ : ${rue}` : 'Le départ', position: { lat: depart.lat, lon: depart.lon, rayon: 30 } } });
   const plan = new Map();
   P.etapes = lieux.map((x, i) => {
-    const G = GENRES[x.genre], { aller, jouer, observer } = idees[i], secret = devine && aller && !(style === 'melange' && i % 2), nom = x.nom || majuscule(G.un);
+    const G = GENRES[x.genre], { aller, jouer, observer } = idees[i], secret = devine && aller && !(style === 'melange' && i % 2), cache = !!jouer?.cache, nom = (!cache && x.nom) || majuscule(G.un); // « Statue de Jeanne d'Arc » donnerait la réponse
     let titre = secret ? G.titres[(graine + i) % G.titres.length] : nom;
     if (plan.has(titre)) titre = secret ? `${titre} (${plan.get(titre) + 1})` : titre;
     plan.set(titre, (plan.get(titre) || 0) + 1);
     const e = nouvelleEtape(P, {
       nom: titre, lieu: nom, genre: x.genre, averifier: true, position: { lat: x.lat, lon: x.lon, rayon: G.rayon },
       guidage: secret && publicVise !== 'petits' ? 'distance' : 'fleche',
-      aller: secret ? aller.q : x.nom ? `Direction : ${x.nom}.` : `Cherchez ${G.un}.`,
+      aller: secret ? aller.q : x.nom && !cache ? `Direction : ${x.nom}.` : `Cherchez ${G.un}.`,
     });
     if (jouer) poserEnigme(e, jouer);
     if (pub.reglage !== 'fete') e.repondre.forEach((m) => { if (m.validation === 'vote') m.validation = 'honneur'; });
     const mot = secret && aller.p[aller.b[0]];
-    e.reussite = secret ? `Bien trouvé ! C’était ${lieuTrouve(mot, x.nom)}.` : '';
-    e.note = ['Étape proposée automatiquement, d’après OpenStreetMap. Allez voir : est-ce ouvert, visible, sans danger ? Le repère est posé au milieu du lieu, glissez-le devant l’entrée.', observer.length && `À demander sur place, si la réponse s’y trouve :\n${observer.map((o) => `• ${o.q}`).join('\n')}`].filter(Boolean).join('\n\n');
+    e.reussite = cache ? `Oui, c’est ${jouer.b[0]} !` : secret ? `Bien trouvé ! C’était ${lieuTrouve(mot, x.nom)}.` : '';
+    e.note = ['Étape proposée automatiquement, d’après OpenStreetMap. Allez voir : est-ce ouvert, visible, sans danger ? Le repère est posé au milieu du lieu, glissez-le devant l’entrée.', jouer?.source && `La question vient de ${SOURCES[jouer.source]} : vérifiez que la réponse se trouve bien sur place.`, observer.length && `À demander sur place, si la réponse s’y trouve :\n${observer.map((o) => `• ${o.q}`).join('\n')}`].filter(Boolean).join('\n\n');
     return e;
   });
   if (chemins?.length) P.trace = { l: chemins.filter((l) => l.length > 1).map((l) => encoder(simplifier(l, 3))), origine: 'chemins', montrer: style !== 'enigmes' };

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { partEstimation } from '../src/epreuves/estimation.js';
+import alphabet, { lettresDuMot, PISTES } from '../src/epreuves/alphabet.js';
+import { rangees } from '../src/noyau/affiche.js';
+import { versFacons, depuisEtape } from '../src/atelier/convertir.js';
 import { cibles, ferme, cercleDe } from '../src/epreuves/trouver.js';
 import { chaleur } from '../src/epreuves/chaud.js';
 
@@ -27,4 +30,16 @@ test('chaud ou froid', () => {
   assert.equal(chaleur(5, 12), 1);
   assert.ok(chaleur(30, 12) > chaleur(100, 12));
   assert.equal(chaleur(5000, 12), 0);
+});
+test('le mot en photos : lettres sans accent ni espace, huit au plus, sur deux rangs au-delà de trois', () => {
+  assert.deepEqual(lettresDuMot('Fête !'), ['F', 'E', 'T', 'E']);
+  assert.equal(lettresDuMot('Notre-Dame de la Couture').length, 8);
+  assert.deepEqual([3, 4, 5, 6, 7, 8].map(rangees), [[3], [2, 2], [3, 2], [3, 3], [4, 3], [4, 4]]);
+  assert.ok([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].every((l) => PISTES[l]));
+  assert.deepEqual(alphabet.verifier({ mot: '' }), []); assert.equal(alphabet.verifier({ mot: 'é' }).length, 1);
+});
+test('la banque sait poser les deux jeux de photo, et les reprendre', () => {
+  const [m] = versFacons({ t: 'alphabet', q: '…', mot: 'JEU' }), [l] = versFacons({ t: 'legende', q: '…', face: 'arriere' });
+  assert.equal(m.type, 'alphabet'); assert.equal(m.mot, 'JEU'); assert.equal(l.type, 'legende'); assert.equal(l.face, 'arriere');
+  assert.equal(depuisEtape({ question: 'x', explication: '', indices: [], repondre: [m] }).mot, 'JEU');
 });

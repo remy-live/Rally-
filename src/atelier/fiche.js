@@ -1,6 +1,6 @@
 /* La fiche d'une étape : lieu, épreuve, indices, récompense, médias, scénario, note. */
 import { h, icone, bouton, menu, dialogue, identifiant } from '../noyau/dom.js';
-import { MOMENTS, nouveauMedia, dupliquerEtape } from '../noyau/format.js';
+import { MOMENTS, nouveauMedia, dupliquerEtape, situerEtape } from '../noyau/format.js';
 import { motAuHasard } from '../noyau/texte.js';
 import { ANIMATIONS } from '../noyau/animations.js';
 import { EPREUVES, chargerEpreuve } from '../epreuves/catalogue.js';
@@ -10,6 +10,7 @@ import { repere } from '../noyau/dessins.js';
 import { extrait } from '../noyau/sons.js';
 import { outils, carte, choisirType } from './formulaire.js';
 import { GENRES } from '../../donnees/lieux.js';
+import { demanderSurPlace, reconnaissance } from './reconnaissance.js';
 import { choisirMedia, choisirDetail, vignette, couperSon, importerFichier } from './medias.js';
 
 export function ficheEtape(A, id) {
@@ -27,7 +28,7 @@ export function ficheEtape(A, id) {
     { icone: 'trash-2', texte: 'Enlever du rallye', aide: 'Elle reste dans la corbeille', danger: true, faire: () => A.enleverEtape(id) },
   ]) })));
 
-  if (e().averifier) zone.append(h('div', { class: 'a-verifier' }, icone('eye', 22), h('p', h('b', 'À vérifier sur place. '), 'Cette étape a été proposée sans que personne n’y soit allé. L’endroit existe-t-il encore, est-il ouvert, visible, sans danger ?'), h('div', { class: 'rang' }, bouton('C’est vérifié', { icone: 'check', classe: 'petit', onclick: () => { projet.changer(() => { e().averifier = false; }); A.dessiner(); } }))));
+  if (e().averifier) zone.append(h('div', { class: 'a-verifier' }, icone('eye', 22), h('p', h('b', 'À vérifier sur place. '), 'Cette étape a été proposée sans que personne n’y soit allé. L’endroit existe-t-il encore, est-il ouvert, visible, sans danger ?'), h('div', { class: 'rang' }, bouton('C’est vérifié', { icone: 'check', classe: 'petit', onclick: () => { projet.changer(() => { e().averifier = false; }); A.dessiner(); } }), bouton('Aller voir, étape par étape', { icone: 'footprints', classe: 'petit secondaire', onclick: () => reconnaissance(A) }))));
   zone.append(lieu(A, id, e, o), epreuve(A, id, e, o), indices(A, id, e), recompense(A, id, e, o), medias(A, id, e), scenario(A, id, e, o), note(A, id, e, o));
   zone.append(h('div', { class: 'rang fiche-pied' }, bouton('Tester cette étape', { icone: 'play', classe: 'secondaire', onclick: () => A.tester(id) }), n > 0 && n < P().etapes.length && bouton('Étape suivante', { icone: 'arrow-right', classe: 'secondaire', onclick: () => A.ouvrirEtape(P().etapes[n].id) })));
   return zone;
@@ -60,10 +61,10 @@ function lieu(A, id, e, o) {
         const b = ev.currentTarget;
         b.disabled = true;
         etat.textContent = 'Je cherche votre position…';
-        try { const f = await mesurer({ duree: 14000, bonne: 7, surProgres: (x) => { etat.textContent = `Précision : ${Math.round(x.precision)} m. Restez immobile…`; } }); projet.changer(() => { e().position = { lat: f.lat, lon: f.lon, rayon: p?.rayon || 25, precision: Math.round(f.precision) }; }); etat.textContent = f.precision > 25 ? `Position prise, à ${Math.round(f.precision)} m près. Recommencez à découvert pour faire mieux.` : ''; position(); maj(); } catch (x) { etat.textContent = expliquerPosition(x); } finally { b.disabled = false; }
+        try { const f = await mesurer({ duree: 14000, bonne: 7, surProgres: (x) => { etat.textContent = `Précision : ${Math.round(x.precision)} m. Restez immobile…`; } }); projet.changer(() => situerEtape(e(), f, { precision: Math.round(f.precision) })); deblocage(); etat.textContent = f.precision > 25 ? `Position prise, à ${Math.round(f.precision)} m près. Recommencez à découvert pour faire mieux.` : ''; position(); maj(); } catch (x) { etat.textContent = expliquerPosition(x); } finally { b.disabled = false; }
       } }, icone('focus', 18), h('span', p ? 'Remesurer ici' : 'Je suis sur place'));
       zpos.replaceChildren(...[h('span', { class: 'etiquette' }, 'Position'), h('div', { class: 'rang' }, p ? h('span', { class: `pastille ${p.precision > 25 ? 'ko' : 'ok'}` }, icone('map-pin', 16), p.precision != null ? `à ${Math.round(p.precision)} m près` : 'placée') : h('span', { class: 'pastille' }, icone('map-pin-off', 16), 'pas placée'),
-        bouton(p ? 'Déplacer' : 'Placer sur la carte', { icone: 'map-pin-plus', classe: 'secondaire petit', onclick: async () => { const r = await A.placer(p, e().nom || 'Cette étape'); if (r) { projet.changer(() => { e().position = { lat: r.lat, lon: r.lon, rayon: p?.rayon || 25 }; }); position(); maj(); } } }), sur, p && bouton('', { icone: 'x', classe: 'rond petit discret', titre: 'Retirer la position', onclick: () => { projet.changer(() => { e().position = null; }); position(); maj(); } })), etat,
+        bouton(p ? 'Déplacer' : 'Placer sur la carte', { icone: 'map-pin-plus', classe: 'secondaire petit', onclick: async () => { const r = await A.placer(p, e().nom || 'Cette étape'); if (r) { projet.changer(() => situerEtape(e(), r)); deblocage(); position(); maj(); } } }), sur, p && bouton('', { icone: 'x', classe: 'rond petit discret', titre: 'Retirer la position', onclick: () => { projet.changer(() => { e().position = null; }); position(); maj(); } })), etat,
       p && outils(projet, () => e().position || {}, { groupe: `${id}.pos` }).nombre('Arrivé à moins de', 'rayon', { min: 8, max: 300, unite: 'm', aide: 'La précision du téléphone s’ajoute toute seule. 25 m convient presque partout.', pas: 5 }),
       p && o.choix('Pour s’y rendre, les joueurs voient', 'guidage', [['fleche', 'Le lieu sur la carte'], ['distance', 'La distance seule'], ['aucun', 'Rien']])].filter(Boolean));
     };
@@ -96,14 +97,16 @@ function epreuve(A, id, e, o) {
         l.length > 1 && h('div', { class: 'bloc' }, h('span', { class: 'etiquette' }, 'Plusieurs façons de répondre'), h('div', { class: 'segments' }, [[false, 'Au choix de l’équipe'], [true, 'Toutes, à la suite']].map(([v, x]) => h('button', { type: 'button', 'aria-pressed': String(e().enchainer === v), 'aria-checked': String(e().enchainer === v), onclick: () => { projet.changer(() => { e().enchainer = v; }); dessiner(); } }, x)))),
         ...l.map((m, i) => facon(m.id, i)),
         !l.length && o.nombre('Points pour le passage', 'passage', { max: 100, unite: 'points' }),
-        h('div', { class: 'rang' }, bouton(l.length ? 'Ajouter une autre façon de répondre' : 'Choisir l’épreuve', { icone: 'plus', classe: l.length ? 'secondaire petit' : '', onclick: ajouter }), (!l.length || GENRES[e().genre]) && bouton(l.length ? 'Une autre pour ce lieu' : 'Depuis la banque', { icone: 'library', classe: l.length ? 'secondaire petit' : 'secondaire', onclick: () => A.banque(id) })),
+        h('div', { class: 'rang' }, bouton(l.length ? 'Ajouter une autre façon de répondre' : 'Choisir l’épreuve', { icone: 'plus', classe: l.length ? 'secondaire petit' : '', onclick: ajouter }), (!l.length || GENRES[e().genre]) && bouton(l.length ? 'Une autre pour ce lieu' : 'Depuis la banque', { icone: 'library', classe: l.length ? 'secondaire petit' : 'secondaire', onclick: () => A.banque(id) }), e().position && bouton('Une question à lire sur place', { icone: 'eye', classe: l.length ? 'secondaire petit' : 'secondaire', onclick: async () => { if (await demanderSurPlace(A, id)) A.dessiner(); } })),
       ].filter(Boolean));
     };
     const ajouter = async () => {
       const t = await choisirType({ titre: e().repondre.length ? 'Une autre façon de répondre' : 'Quelle épreuve ?' });
       if (!t) return;
       const mod = await chargerEpreuve(t), nid = identifiant(5);
-      projet.changer(() => { e().repondre.push({ id: nid, type: t, points: e().repondre.length ? 5 : 10, ...mod.defaut() }); });
+      const depart = !e().question.trim() && EPREUVES[t].depart;
+      projet.changer(() => { e().repondre.push({ id: nid, type: t, points: e().repondre.length ? 5 : 10, ...mod.defaut() }); if (depart) e().question = depart; });
+      if (depart) return A.dessiner();
       dessiner();
       zone.querySelector(`[data-facon="${nid}"] input.champ:not([inputmode=decimal]), [data-facon="${nid}"] textarea`)?.focus();
     };

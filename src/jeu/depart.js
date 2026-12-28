@@ -26,7 +26,7 @@ export function ecranDepart(jeu, zone, { frag, lancer }) {
   const nom = h('input', { class: 'champ', maxlength: 24, autocomplete: 'off', placeholder: hasard(langueActive() === 'en' ? NOMS_EN : NOMS), 'aria-label': t('Nom de l’équipe') });
   const couleurs = h('div', { class: 'couleurs', role: 'radiogroup', 'aria-label': t('Couleur') }, COULEURS_EQUIPE.map(([c, x], i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === choix.couleur), 'aria-label': t(x), style: { background: c }, onclick: (e) => { choix.couleur = i; [...couleurs.children].forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); } }, icone('check', 20))));
   const numeros = h('div', { class: 'numeros', role: 'radiogroup', 'aria-label': t('Numéro de l’équipe') }, Array.from({ length: o.nbEquipes }, (_, i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(frag.n ? i + 1 === choix.numero : false), onclick: (e) => { choix.numero = i + 1; choix.numeroChoisi = true; if (o.equipes === 'numero') choix.couleur = i % COULEURS_EQUIPE.length; [...numeros.children].forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); } }, i + 1)));
-  if (frag.n) { choix.numeroChoisi = true; if (o.equipes === 'numero') choix.couleur = (choix.numero - 1) % COULEURS_EQUIPE.length; }
+  if (frag.n) { choix.numeroChoisi = true; choix.couleur = (choix.numero - 1) % COULEURS_EQUIPE.length; }
   const membres = h('input', { class: 'champ', type: 'number', inputmode: 'numeric', min: 1, max: 8, value: 4, 'aria-label': t('Nombre de joueurs') });
 
   /* Être vu sur la carte : une vraie question, avec un vrai « non » */
