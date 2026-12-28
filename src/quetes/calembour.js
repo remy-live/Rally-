@@ -5,7 +5,7 @@ export default {
   defaut: () => ({ photo: true, ecrire: true, face: 'arriere', validation: 'vote' }),
   async jouer(zone, q, ctx) {
     // Le jeu de mots s'écrit sur la photo elle-même
-    if (q.photo !== false && q.ecrire !== false) return (await chargerEpreuve('legende')).jouer(zone, { face: q.face || 'arriere', amorce: '', validation: q.validation }, { ...ctx, titre: q.nom, juste: (r) => ctx.valider({ texte: r.texte, preuves: r.preuves }) });
+    if (q.photo !== false && q.ecrire !== false) return (await chargerEpreuve('legende')).jouer(zone, { face: q.face || 'arriere', amorce: '', validation: q.validation, reprise: true }, { ...ctx, titre: q.nom, juste: (r) => ctx.valider({ texte: r.texte, preuves: r.preuves }) });
     const e = ctx.etat;
     const champ = h('textarea', { class: 'champ', rows: 2, maxlength: 160, 'aria-label': t('Votre jeu de mots'), placeholder: t('Votre jeu de mots'), value: e.texte || '', oninput: () => { e.texte = champ.value; ctx.garder(); maj(); } });
     const c = q.photo !== false && casePhoto({ url: null, titre: t('Photographier ce qui vous inspire'), prendre: async () => {

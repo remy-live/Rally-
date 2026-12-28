@@ -30,8 +30,8 @@ export default {
       ok.disabled = true;
       await policesPretes();
       const cv = ecrireSurPhoto(im, dit(), e.look), avant = e.photo, id = await ctx.ajouterPreuve({ blob: await enBlob(cv, 'image/jpeg', 0.85), l: cv.width, h: cv.height, type: 'affiche' });
-      e.photo = null;
-      if (avant) ctx.jeter(avant);
+      // Une quête se reprend : on garde la photo nue, et l'image d'avant cède la place à la nouvelle
+      if (m.reprise) { if (e.affiche) ctx.jeter(e.affiche); e.affiche = id; } else { e.photo = null; if (avant) ctx.jeter(avant); }
       ctx.juste({ preuves: [id], texte: dit(), detail: dit() });
     });
     /* La photo telle qu'elle partira, avec le texte : elle remplace l'aperçu simple */

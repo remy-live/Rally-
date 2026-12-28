@@ -36,9 +36,15 @@ function uneQuete(jeu, zone, q) {
     h('header', { class: 'titre-onglet' }, h('h1', { tabindex: '-1' }, q.nom || t(QUETES[q.type]?.nom || 'Quête')), P.options.points && h('span', { class: 'pastille vif' }, t('jusqu’à {n} points', { n: q.bonus }))));
   if (q.consigne) zone.append(h('div', { class: 'consigne' }, boutonLire(q.consigne), texteRiche(q.consigne)));
   if (s.etat === 'faite') {
-    zone.append(h('div', { class: 'bravo petit' }, h('div', { class: 'poincon' }, icone('check', 60)), h('div', h('p', { class: 'bravo-mot' }, t('Quête réussie')), P.options.points && h('p', { class: 'bravo-points' }, `+${s.points}`))), ...[s.texte && h('blockquote', s.texte), s.bilan && h('p', { class: 'aide' }, s.bilan)].filter(Boolean));
+    zone.append(h('div', { class: 'bravo petit' }, h('div', { class: 'poincon' }, icone('check', 60)), h('div', h('p', { class: 'bravo-mot' }, t('Quête réussie')), P.options.points && h('p', { class: 'bravo-points' }, `+${s.points}`))), ...[s.texte && h('blockquote', { class: 'quete-texte' }, s.texte), s.bilan && h('p', { class: 'aide' }, s.bilan)].filter(Boolean));
     const g = h('div', { class: 'album' });
-    (s.preuves || []).forEach((id) => jeu.album.adresse(id).then((u) => u && g.append(h('button', { type: 'button', onclick: () => agrandir(u) }, h('img', { src: u, alt: '' })))));
+    (s.preuves || []).forEach(async (id) => {
+      const x = await jeu.album.lire(id), u = x && (await jeu.album.adresse(id));
+      if (!u) return;
+      const vue = h('button', { type: 'button', 'aria-label': t('Agrandir la photo'), onclick: () => agrandir(u, x.legende) }, h('img', { src: u, alt: x.legende || '' }));
+      // Une image fabriquée par l'équipe se voit entière, et son texte y est déjà
+      if (x.type === 'affiche') { zone.querySelector('.quete-texte')?.remove(); g.before(h('div', { class: 'oeuvre' }, vue)); } else g.append(vue);
+    });
     zone.append(g);
     if (!partie.fin && ['calembour', 'rebus', 'acrostiche', 'phrase'].includes(q.type)) zone.append(bouton(t('Modifier'), { icone: 'pencil', classe: 'secondaire', onclick: () => { s.etat = 'commencee'; jeu.garder(); jeu.dessiner(); } }));
     return undefined;
