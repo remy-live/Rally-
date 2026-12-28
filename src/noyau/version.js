@@ -7,13 +7,22 @@ import { local } from './stockage.js';
 export async function garderHorsLigne({ occupe = () => false, liste = null } = {}) {
   if (!('serviceWorker' in navigator) || !window.isSecureContext || (/^(localhost|127\.)/.test(location.hostname) && !local.lire('sw'))) return;
   const avait = !!navigator.serviceWorker.controller;
-  let recharge = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (avait && !recharge) { recharge = true; location.reload(); } });
+  let recharge = false, voulu = false;
+  const pris = () => occupe() || document.querySelector('dialog[open]');
+  /* L'ancienne version met parfois quelques secondes à céder la place : entre-temps, on a pu ouvrir un rallye ou une fenêtre */
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!avait || recharge) return;
+    recharge = true;
+    const essayer = () => { if (voulu || !pris()) location.reload(); else setTimeout(essayer, 3000); };
+    essayer();
+  });
   try {
     const r = await navigator.serviceWorker.register('sw.js');
-    const activer = (w) => { if (!occupe() && !document.querySelector('dialog[open]')) return w.postMessage('activer'); return message(t('Une nouvelle version de l’appli est prête.'), { action: t('Mettre à jour'), surAction: () => w.postMessage('activer'), duree: 12000 }); };
+    const activer = (w) => { if (!pris()) return w.postMessage('activer'); return message(t('Une nouvelle version de l’appli est prête.'), { action: t('Mettre à jour'), surAction: () => { voulu = true; w.postMessage('activer'); }, duree: 12000 }); };
     if (r.waiting && avait) activer(r.waiting);
-    r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) activer(w); }); });
+    const suivre = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) activer(w); });
+    suivre(r.installing); // déjà en route quand la page s'ouvre : sans cela, elle attendrait la visite d'après
+    r.addEventListener('updatefound', () => suivre(r.installing));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) r.update().catch(() => {}); });
     // L'Atelier demande aussi la carte et la banque d'énigmes, trop lourdes pour les joueurs
     if (liste) navigator.serviceWorker.ready.then((x) => x.active?.postMessage(liste));

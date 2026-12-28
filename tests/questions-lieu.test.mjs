@@ -55,6 +55,7 @@ test('à Bernay, pour de vrai : chaque question parle de l’endroit', async () 
   const { BERNAY } = await import('./bernay-osm.mjs'), l = lieuxDepuis(BERNAY), par = (nom) => l.find((x) => x.nom === nom), Q = (nom) => questionsDuLieu(par(nom), { alea: () => 0.3 });
   assert.equal(l.filter((x) => x.genre === 'eglise').length, 2); // l'abbatiale n'est comptée qu'une fois
   assert.ok(!l.some((x) => /Lévy/.test(x.nom)));
+  assert.equal(lieuxDepuis([{ type: 'node', id: 9, lat: 49.08, lon: 0.59, tags: { railway: 'station', name: 'Bernay' } }])[0].nom, 'Gare de Bernay');
   assert.equal(Q('Jacques Daviel')[0].source, 'sujet'); assert.ok(Q('Jacques Daviel')[0].b.includes('Daviel'));
   assert.equal(par('Hôtel de la Gabelle').genre, 'hotel'); assert.equal(Q('Hôtel de la Gabelle')[0].q, 'De quelle année date cet hôtel particulier ?'); assert.equal(Q('Hôtel de la Gabelle')[0].p[0], '1750');
   assert.equal(par('Maison à pans de bois').genre, 'demeure'); assert.equal(Q('Maison à pans de bois')[0].p[0], 'Le XVIe siècle');

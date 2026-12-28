@@ -94,7 +94,8 @@ export function lieuxDepuis(elements, centre, rayon = Infinity) {
   for (const e of elements) {
     const t = e.tags || {}, p = e.center || e, genre = genreDe(t);
     if (!genre || !Number.isFinite(p.lat) || (centre && distance(centre, p) > rayon * 1.05)) continue;
-    const nom = nomDe(t), wiki = /^fr:/.test(t.wikipedia || '') ? t.wikipedia.slice(3) : '';
+    // Une gare porte souvent le seul nom de sa ville
+    const brut = nomDe(t), nom = genre === 'gare' && brut && !/gare|halte/i.test(brut) ? `Gare ${deVille(brut)}` : brut, wiki = /^fr:/.test(t.wikipedia || '') ? t.wikipedia.slice(3) : '';
     l.push({ id: `${(e.type || 'x')[0]}${e.id}`, genre, nom: nom.slice(0, 90), lat: p.lat, lon: p.lon, wiki, wikidata: /^Q\d+$/.test(t.wikidata || '') ? t.wikidata : '', details: detailsDe(t, nom), interet: GENRES[genre].interet + (wiki || t.wikidata ? 0.8 : 0) + (nom ? 0.4 : 0) + (t.heritage ? 0.4 : 0) });
   }
   return sansDoublons(l);

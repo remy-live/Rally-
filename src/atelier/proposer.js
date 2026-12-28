@@ -14,7 +14,7 @@ import { creerCarte, champRecherche, maPosition } from './carte.js';
 import { banqueFournie } from './banque.js';
 import { PUBLICS, DUREES, STYLES, mesureDe, rayonDe, choisir, attribuer, fabriquerRallye, enPassant } from './composer.js';
 
-const chiffre = (e) => (e ? { choix: 'Question', libre: 'Question', ordre: 'À ranger', photo: 'Photo', dessin: 'Dessin', texte: 'À écrire', estimation: 'Estimation', cadenas: 'Code' }[e.t] || 'Épreuve' : 'À inventer');
+const chiffre = (e) => (e ? { choix: 'Question', libre: 'Question', ordre: 'À ranger', photo: 'Photo', dessin: 'Dessin', texte: 'À écrire', legende: 'Photo et jeu de mots', alphabet: 'Mot en photos', estimation: 'Estimation', cadenas: 'Code' }[e.t] || 'Épreuve' : 'À inventer');
 
 /* centre : où ouvrir la carte. Rend le parcours prêt à enregistrer, ou null. */
 export function proposerRallye({ centre = dernierePosition(), publicVise = 'famille' } = {}) {
